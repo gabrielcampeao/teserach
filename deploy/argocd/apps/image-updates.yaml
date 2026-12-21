@@ -11,6 +11,7 @@ spec:
     method: argocd
   commonUpdateSettings:
     updateStrategy: newest-build
+    forceUpdate: true
     allowTags: "regexp:^[0-9a-f]{12}$"
   applicationRefs:
     - namePattern: teserach

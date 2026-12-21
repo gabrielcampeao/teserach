@@ -8,7 +8,7 @@ redisHost: teserach-redis
 api:
   image:
     name: teserach-registry:5000/teserach-api
-    tag: 278d7e9d083c
+    tag: 79fcfca44b78
   replicas: 2
   maxReplicas: 6
   poolSize: 10
@@ -22,7 +22,7 @@ api:
 worker:
   image:
     name: teserach-registry:5000/teserach-worker
-    tag: 278d7e9d083c
+    tag: 79fcfca44b78
   replicas: 2
   poolSize: 5
   resources:

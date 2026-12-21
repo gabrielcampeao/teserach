@@ -22,6 +22,7 @@ spec:
       - CreateNamespace=true
     retry:
       limit: 10
+      refresh: true
       backoff:
         duration: 10s
         maxDuration: 2m

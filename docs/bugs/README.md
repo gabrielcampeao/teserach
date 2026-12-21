@@ -20,3 +20,6 @@ Every defect that reached a commit gets an entry here. An entry names the sympto
 | [0014](0014-test-fixtures-failed-after-a-docker-restart.md) | Test fixtures failed after a Docker restart | tests | cold start run after `docker stop` |
 | [0015](0015-control-plane-died-after-a-restart.md) | The control plane died after a cluster restart | cluster | `scripts/check-config.sh` |
 | [0016](0016-wsl-stopped-the-cluster-when-idle.md) | WSL stopped the cluster when no session was open | host | manual, see the entry |
+| [0017](0017-admission-policies-were-not-enforced.md) | Admission policies were installed but not enforced | platform | `scripts/verify-policies.sh` |
+| [0018](0018-grafana-was-killed-during-its-first-start.md) | Grafana was killed during its first start | monitoring | manual, see the entry |
+| [0019](0019-first-rollout-waited-for-a-missing-image.md) | The first rollout waited for an image that did not exist | gitops | manual, see the entry |
