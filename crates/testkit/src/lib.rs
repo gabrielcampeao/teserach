@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 use chrono::{Duration as ChronoDuration, Utc};
 use redis::aio::ConnectionManager;
 use sqlx::PgPool;
@@ -78,6 +76,14 @@ pub struct TestDb {
 
 impl TestDb {
     pub async fn start() -> TestDb {
+        let db = TestDb::empty().await;
+        tessera_core::db::migrate(&db.pool)
+            .await
+            .expect("migrations run");
+        db
+    }
+
+    pub async fn empty() -> TestDb {
         let port = postgres_port().await;
         let name = format!("test_{}", Uuid::new_v4().simple());
         let admin = admin_pool(port).await;
@@ -90,9 +96,6 @@ impl TestDb {
         let pool = tessera_core::db::connect(&url, 60)
             .await
             .expect("pool connects");
-        tessera_core::db::migrate(&pool)
-            .await
-            .expect("migrations run");
         TestDb { pool, url }
     }
 }

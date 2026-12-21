@@ -20,9 +20,8 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+tessera-testkit = { path = "../testkit" }
 futures.workspace = true
-testcontainers.workspace = true
-testcontainers-modules.workspace = true
 tokio.workspace = true
 
 [lints]

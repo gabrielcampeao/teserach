@@ -1,11 +1,11 @@
-mod common;
+use tessera_testkit as common;
 
 use std::time::Duration;
 
-use common::TestDb;
 use futures::future::join_all;
 use tessera_core::AppError;
 use tessera_core::holds;
+use tessera_testkit::TestDb;
 
 const TTL: Duration = Duration::from_secs(300);
 

@@ -1,11 +1,11 @@
-mod common;
+use tessera_testkit as common;
 
 use std::time::Duration;
 
-use common::TestDb;
 use futures::future::join_all;
 use tessera_core::orders::{self, PlaceOrder};
 use tessera_core::{AppError, holds};
+use tessera_testkit::TestDb;
 use uuid::Uuid;
 
 const TTL: Duration = Duration::from_secs(300);

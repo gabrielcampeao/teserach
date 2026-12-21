@@ -1,6 +1,6 @@
-mod common;
+use tessera_testkit as common;
 
-use common::TestDb;
+use tessera_testkit::TestDb;
 
 #[tokio::test]
 async fn migrations_create_all_tables() {
@@ -53,4 +53,21 @@ async fn database_rejects_a_second_active_hold_on_the_same_seat() {
         }
     }
     panic!("two active holds were stored for one seat");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn concurrent_migrations_apply_once() {
+    let db = TestDb::empty().await;
+    let runs = (0..4).map(|_| {
+        let url = db.url.clone();
+        tokio::spawn(async move {
+            let pool = tessera_core::db::connect(&url, 2).await.expect("pool");
+            tessera_core::db::migrate(&pool).await
+        })
+    });
+    for run in futures::future::join_all(runs).await {
+        run.expect("task finishes").expect("migration succeeds");
+    }
+    let applied = common::count(&db.pool, "SELECT count(*) FROM _sqlx_migrations").await;
+    assert_eq!(applied, 1);
 }
