@@ -7,6 +7,41 @@ use uuid::Uuid;
 use crate::AppError;
 
 pub const ORDERS_STREAM: &str = "teserach.orders";
+pub const MAX_DELIVERIES: u64 = 5;
+
+pub fn dead_letter_stream(stream: &str) -> String {
+    format!("{stream}.dead")
+}
+
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Batch {
+    pub messages: Vec<StreamMessage>,
+    pub malformed: Vec<String>,
+}
+
+impl Batch {
+    fn from_entries<'a>(entries: impl Iterator<Item = &'a StreamId>) -> Self {
+        let mut batch = Batch::default();
+        for entry in entries {
+            match parse(entry) {
+                Ok(message) => batch.messages.push(message),
+                Err(_) => batch.malformed.push(entry.id.clone()),
+            }
+        }
+        batch
+    }
+}
+
+pub async fn consumer_connection(
+    client: redis::Client,
+    block_ms: usize,
+) -> Result<ConnectionManager, AppError> {
+    let block = u64::try_from(block_ms).unwrap_or(u64::MAX);
+    let config = redis::aio::ConnectionManagerConfig::new().set_response_timeout(Some(
+        std::time::Duration::from_millis(block.saturating_add(5_000)),
+    ));
+    Ok(ConnectionManager::new_with_config(client, config).await?)
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct OrderConfirmed {
@@ -105,7 +140,7 @@ pub async fn read_new(
     consumer: &str,
     count: usize,
     block_ms: usize,
-) -> Result<Vec<StreamMessage>, AppError> {
+) -> Result<Batch, AppError> {
     let reply: Option<StreamReadReply> = redis::cmd("XREADGROUP")
         .arg("GROUP")
         .arg(group)
@@ -119,15 +154,9 @@ pub async fn read_new(
         .arg(">")
         .query_async(redis)
         .await?;
-    reply
-        .map(|r| {
-            r.keys
-                .iter()
-                .flat_map(|k| k.ids.iter())
-                .map(parse)
-                .collect()
-        })
-        .unwrap_or_else(|| Ok(Vec::new()))
+    Ok(reply
+        .map(|r| Batch::from_entries(r.keys.iter().flat_map(|k| k.ids.iter())))
+        .unwrap_or_default())
 }
 
 pub async fn claim_stale(
@@ -137,7 +166,7 @@ pub async fn claim_stale(
     consumer: &str,
     min_idle_ms: usize,
     count: usize,
-) -> Result<Vec<StreamMessage>, AppError> {
+) -> Result<Batch, AppError> {
     let reply: StreamAutoClaimReply = redis::cmd("XAUTOCLAIM")
         .arg(stream)
         .arg(group)
@@ -148,7 +177,7 @@ pub async fn claim_stale(
         .arg(count)
         .query_async(redis)
         .await?;
-    reply.claimed.iter().map(parse).collect()
+    Ok(Batch::from_entries(reply.claimed.iter()))
 }
 
 pub async fn ack(
@@ -164,4 +193,53 @@ pub async fn ack(
         .query_async::<i64>(redis)
         .await?;
     Ok(())
+}
+
+pub async fn delivery_count(
+    redis: &mut ConnectionManager,
+    stream: &str,
+    group: &str,
+    entry_id: &str,
+) -> Result<u64, AppError> {
+    let pending: Vec<(String, String, u64, u64)> = redis::cmd("XPENDING")
+        .arg(stream)
+        .arg(group)
+        .arg(entry_id)
+        .arg(entry_id)
+        .arg(1)
+        .query_async(redis)
+        .await?;
+    Ok(pending.first().map(|(_, _, _, count)| *count).unwrap_or(0))
+}
+
+pub async fn dead_letter(
+    redis: &mut ConnectionManager,
+    stream: &str,
+    group: &str,
+    entry_id: &str,
+    reason: &str,
+) -> Result<(), AppError> {
+    let entries: Vec<(String, Vec<(String, String)>)> = redis::cmd("XRANGE")
+        .arg(stream)
+        .arg(entry_id)
+        .arg(entry_id)
+        .query_async(redis)
+        .await?;
+    let fields = entries
+        .into_iter()
+        .next()
+        .map(|(_, f)| f)
+        .unwrap_or_default();
+    let mut add = redis::cmd("XADD");
+    add.arg(dead_letter_stream(stream))
+        .arg("*")
+        .arg("source_entry")
+        .arg(entry_id)
+        .arg("reason")
+        .arg(reason);
+    for (field, value) in fields {
+        add.arg(format!("original_{field}")).arg(value);
+    }
+    add.query_async::<String>(redis).await?;
+    ack(redis, stream, group, entry_id).await
 }

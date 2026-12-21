@@ -159,7 +159,8 @@ async fn consumer_issues_tickets_and_ignores_redelivery() {
 
     let messages = outbox::read_new(&mut redis.conn, &redis.stream, "tickets", "c1", 10, 100)
         .await
-        .expect("read");
+        .expect("read")
+        .messages;
     assert_eq!(messages.len(), 1);
     let message = &messages[0];
     assert_eq!(message.payload.seat_ids.len(), 2);
@@ -216,13 +217,148 @@ async fn message_left_unacked_by_a_crashed_consumer_is_claimed() {
     )
     .await
     .expect("read");
-    assert_eq!(crashed.len(), 1);
+    assert_eq!(crashed.messages.len(), 1);
     tokio::time::sleep(Duration::from_millis(60)).await;
 
     let claimed = outbox::claim_stale(&mut redis.conn, &redis.stream, "tickets", "healthy", 50, 10)
         .await
-        .expect("claim");
+        .expect("claim")
+        .messages;
     assert_eq!(claimed.len(), 1);
     assert_eq!(claimed[0].message_id, "m-1");
     drop(db);
+}
+
+#[tokio::test]
+async fn blocking_reads_outlast_the_default_response_timeout() {
+    let redis = TestRedis::start().await;
+    let client = redis::Client::open(redis.url.as_str()).expect("url");
+    let mut conn = outbox::consumer_connection(client, 1_500)
+        .await
+        .expect("connects");
+    outbox::ensure_group(&mut conn, &redis.stream, "tickets")
+        .await
+        .expect("group");
+
+    let started = std::time::Instant::now();
+    let batch = outbox::read_new(&mut conn, &redis.stream, "tickets", "idle", 10, 1_500)
+        .await
+        .expect("an idle read returns empty instead of timing out");
+    assert!(batch.messages.is_empty());
+    assert!(started.elapsed() >= Duration::from_millis(1_400));
+}
+
+#[tokio::test]
+async fn malformed_entries_go_to_the_dead_letter_stream() {
+    let mut redis = TestRedis::start().await;
+    outbox::ensure_group(&mut redis.conn, &redis.stream, "tickets")
+        .await
+        .expect("group");
+    let good = serde_json::json!({
+        "order_id": uuid::Uuid::now_v7(),
+        "event_id": uuid::Uuid::now_v7(),
+        "seat_ids": [uuid::Uuid::now_v7()]
+    });
+    let _: String = redis::cmd("XADD")
+        .arg(&redis.stream)
+        .arg("*")
+        .arg("message_id")
+        .arg("broken")
+        .query_async(&mut redis.conn)
+        .await
+        .expect("xadd");
+    let _: String = redis::cmd("XADD")
+        .arg(&redis.stream)
+        .arg("*")
+        .arg("message_id")
+        .arg("fine")
+        .arg("payload")
+        .arg(good.to_string())
+        .query_async(&mut redis.conn)
+        .await
+        .expect("xadd");
+
+    let batch = outbox::read_new(&mut redis.conn, &redis.stream, "tickets", "c1", 10, 100)
+        .await
+        .expect("one bad entry does not fail the batch");
+    assert_eq!(batch.messages.len(), 1);
+    assert_eq!(batch.messages[0].message_id, "fine");
+    assert_eq!(batch.malformed.len(), 1);
+
+    outbox::dead_letter(
+        &mut redis.conn,
+        &redis.stream,
+        "tickets",
+        &batch.malformed[0],
+        "malformed entry",
+    )
+    .await
+    .expect("dead letter");
+    let dead: i64 = redis::cmd("XLEN")
+        .arg(outbox::dead_letter_stream(&redis.stream))
+        .query_async(&mut redis.conn)
+        .await
+        .expect("xlen");
+    assert_eq!(dead, 1);
+    assert_eq!(
+        outbox::delivery_count(
+            &mut redis.conn,
+            &redis.stream,
+            "tickets",
+            &batch.malformed[0]
+        )
+        .await
+        .expect("pending"),
+        0
+    );
+    assert_eq!(
+        outbox::delivery_count(
+            &mut redis.conn,
+            &redis.stream,
+            "tickets",
+            &batch.messages[0].entry_id
+        )
+        .await
+        .expect("pending"),
+        1
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+async fn sweeps_and_overlapping_holds_never_deadlock() {
+    let db = TestDb::start().await;
+    let (event, seats) = common::event_with_seats(&db.pool, 1, 12).await;
+    let ids: Vec<uuid::Uuid> = seats.iter().map(|s| s.id).collect();
+
+    for round in 0..15 {
+        for chunk in ids.chunks(3) {
+            let _ = holds::create(&db.pool, event.id, chunk, Duration::from_millis(1)).await;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+        let tasks = (0..16).map(|i| {
+            let pool = db.pool.clone();
+            let ids = ids.clone();
+            let event_id = event.id;
+            tokio::spawn(async move {
+                if i % 2 == 0 {
+                    expiry::sweep_once(&pool, 2)
+                        .await
+                        .map(|_| ())
+                        .map_err(|e| e.to_string())
+                } else {
+                    let start = (i + round) % 10;
+                    let pick: Vec<uuid::Uuid> = ids[start..start + 3].to_vec();
+                    match holds::create(&pool, event_id, &pick, Duration::from_millis(1)).await {
+                        Ok(_) | Err(teserach_core::AppError::Conflict { .. }) => Ok(()),
+                        Err(other) => Err(other.to_string()),
+                    }
+                }
+            })
+        });
+        for result in join_all(tasks).await {
+            result
+                .expect("task finishes")
+                .expect("no deadlock or internal error");
+        }
+    }
 }

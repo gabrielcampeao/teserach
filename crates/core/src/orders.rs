@@ -186,6 +186,16 @@ pub async fn confirm(conn: &mut PgConnection, hold_id: Uuid) -> Result<Order, Ap
             .bind(hold_id)
             .fetch_one(&mut *conn)
             .await?;
+    sqlx::query(
+        "SELECT s.id FROM seats s
+         JOIN hold_seats hs ON hs.seat_id = s.id
+         WHERE hs.hold_id = $1 AND hs.active
+         ORDER BY s.id
+         FOR UPDATE OF s",
+    )
+    .bind(hold_id)
+    .execute(&mut *conn)
+    .await?;
     let sold: Vec<Uuid> = sqlx::query_scalar(
         "UPDATE seats s SET state = 'sold', version = s.version + 1
          FROM hold_seats hs

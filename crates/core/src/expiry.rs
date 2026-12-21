@@ -1,35 +1,53 @@
 use std::time::Duration;
 
 use sqlx::PgPool;
+use uuid::Uuid;
 
 pub async fn sweep_once(pool: &PgPool, batch: i64) -> Result<u64, sqlx::Error> {
-    let expired: Vec<uuid::Uuid> = sqlx::query_scalar(
-        "WITH due AS (
-             SELECT id FROM holds
-             WHERE status = 'active' AND expires_at <= now()
-             ORDER BY expires_at
-             LIMIT $1
-             FOR UPDATE SKIP LOCKED
-         ),
-         expired AS (
-             UPDATE holds h SET status = 'expired' FROM due WHERE h.id = due.id RETURNING h.id
-         ),
-         released AS (
-             UPDATE hold_seats hs SET active = false
-             FROM expired WHERE hs.hold_id = expired.id AND hs.active
-             RETURNING hs.seat_id
-         ),
-         freed AS (
-             UPDATE seats s SET state = 'available', version = s.version + 1
-             FROM released WHERE s.id = released.seat_id AND s.state = 'held'
-             RETURNING s.id
-         )
-         SELECT id FROM expired",
+    let mut tx = pool.begin().await?;
+    let due: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT id FROM holds
+         WHERE status = 'active' AND expires_at <= now()
+         ORDER BY expires_at
+         LIMIT $1
+         FOR UPDATE SKIP LOCKED",
     )
     .bind(batch)
-    .fetch_all(pool)
+    .fetch_all(&mut *tx)
     .await?;
-    Ok(expired.len() as u64)
+    if due.is_empty() {
+        tx.commit().await?;
+        return Ok(0);
+    }
+
+    sqlx::query(
+        "SELECT s.id FROM seats s
+         JOIN hold_seats hs ON hs.seat_id = s.id
+         WHERE hs.hold_id = ANY($1) AND hs.active
+         ORDER BY s.id
+         FOR UPDATE OF s",
+    )
+    .bind(&due)
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query("UPDATE holds SET status = 'expired' WHERE id = ANY($1)")
+        .bind(&due)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query(
+        "WITH released AS (
+             UPDATE hold_seats SET active = false
+             WHERE hold_id = ANY($1) AND active
+             RETURNING seat_id
+         )
+         UPDATE seats s SET state = 'available', version = s.version + 1
+         FROM released WHERE s.id = released.seat_id AND s.state = 'held'",
+    )
+    .bind(&due)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(due.len() as u64)
 }
 
 pub async fn purge_idempotency_keys(
