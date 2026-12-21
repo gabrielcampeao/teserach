@@ -28,6 +28,8 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.databaseSecret }}
                   key: uri
+            - name: DATABASE_POOL_SIZE
+              value: {{ .Values.jobs.poolSize | quote }}
           resources:
             requests: { cpu: 50m, memory: 32Mi }
             limits: { cpu: 200m, memory: 64Mi }
@@ -67,6 +69,8 @@ spec:
                     secretKeyRef:
                       name: {{ .Values.databaseSecret }}
                       key: uri
+                - name: DATABASE_POOL_SIZE
+                  value: {{ .Values.jobs.poolSize | quote }}
                 - name: IDEMPOTENCY_RETENTION_HOURS
                   value: {{ .Values.purge.retentionHours | quote }}
               resources:

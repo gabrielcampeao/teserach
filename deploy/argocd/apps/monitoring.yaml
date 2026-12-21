@@ -4,7 +4,7 @@ metadata:
   name: monitoring
   namespace: argocd
   annotations:
-    argocd.argoproj.io/sync-wave: "0"
+    argocd.argoproj.io/sync-wave: "1"
 spec:
   project: default
   source:
@@ -15,7 +15,20 @@ spec:
       valuesObject:
         alertmanager:
           enabled: false
+        nodeExporter:
+          enabled: false
+        prometheusOperator:
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 300m, memory: 192Mi }
+        kube-state-metrics:
+          resources:
+            requests: { cpu: 20m, memory: 48Mi }
+            limits: { cpu: 200m, memory: 128Mi }
         grafana:
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 320Mi }
           admin:
             existingSecret: grafana-admin
             userKey: user
@@ -29,6 +42,9 @@ spec:
             serviceMonitorSelectorNilUsesHelmValues: false
             podMonitorSelectorNilUsesHelmValues: false
             retention: 2d
+            resources:
+              requests: { cpu: 100m, memory: 256Mi }
+              limits: { cpu: "1", memory: 768Mi }
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring

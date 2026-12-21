@@ -35,6 +35,8 @@ spec:
               containerPort: 9090
           env:
             {{- include "teserach.env" . | nindent 12 }}
+            - name: DATABASE_POOL_SIZE
+              value: {{ .Values.worker.poolSize | quote }}
           livenessProbe:
             httpGet: { path: /healthz, port: metrics }
             periodSeconds: 10

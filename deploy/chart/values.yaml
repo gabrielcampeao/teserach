@@ -8,9 +8,10 @@ redisHost: teserach-redis
 api:
   image:
     name: teserach-registry:5000/teserach-api
-    tag: bootstrap
+    tag: 278d7e9d083c
   replicas: 2
   maxReplicas: 6
+  poolSize: 10
   targetCPU: 60
   holdTtlSeconds: 300
   rateLimitPerMinute: 120000
@@ -21,11 +22,15 @@ api:
 worker:
   image:
     name: teserach-registry:5000/teserach-worker
-    tag: bootstrap
+    tag: 278d7e9d083c
   replicas: 2
+  poolSize: 5
   resources:
     requests: { cpu: 50m, memory: 48Mi }
     limits: { cpu: 300m, memory: 128Mi }
+
+jobs:
+  poolSize: 2
 
 purge:
   schedule: "17 * * * *"

@@ -37,6 +37,8 @@ spec:
               containerPort: 9090
           env:
             {{- include "teserach.env" . | nindent 12 }}
+            - name: DATABASE_POOL_SIZE
+              value: {{ .Values.api.poolSize | quote }}
             - name: HOLD_TTL_SECONDS
               value: {{ .Values.api.holdTtlSeconds | quote }}
             - name: RATE_LIMIT_PER_MINUTE
