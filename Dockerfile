@@ -1,5 +1,7 @@
 FROM rust:1.100.1-slim-trixie AS build
 ARG BIN
+ARG CARGO_BUILD_JOBS=6
+ENV CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS}
 WORKDIR /src
 COPY . .
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
