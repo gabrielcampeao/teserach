@@ -1,0 +1,32 @@
+:root {
+  --paper: #fafafa;
+  --ink: #18181b;
+  --line: #e4e4e7;
+  --muted: #a1a1aa;
+  --strong: #52525b;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 ui-sans-serif, system-ui, sans-serif; color: var(--ink); background: var(--paper); }
+header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.5rem; border-bottom: 1px solid var(--line); }
+h1 { margin: 0; font-size: 1.1rem; letter-spacing: 0.08em; text-transform: uppercase; }
+h2 { margin: 0 0 0.5rem; font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--strong); }
+main { display: grid; grid-template-columns: 1fr 18rem; gap: 2rem; padding: 1.5rem; max-width: 72rem; margin: 0 auto; }
+@media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+select, button { font: inherit; padding: 0.45rem 0.75rem; border: 1px solid var(--strong); border-radius: 6px; background: var(--paper); color: var(--ink); }
+button { cursor: pointer; background: var(--ink); color: var(--paper); border-color: var(--ink); width: 100%; margin-top: 0.75rem; }
+button:disabled { cursor: not-allowed; background: var(--line); border-color: var(--line); color: var(--strong); }
+.legend { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; font-size: 0.8rem; color: var(--strong); }
+.dot { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 3px; border: 1px solid var(--muted); margin-left: 0.6rem; }
+.dot.available { background: var(--paper); }
+.dot.held { background: var(--muted); }
+.dot.sold { background: var(--strong); }
+.dot.selected { background: var(--ink); }
+.row { display: flex; align-items: center; gap: 0.3rem; margin-bottom: 0.3rem; }
+.row-label { width: 1.5rem; font-size: 0.75rem; color: var(--strong); }
+.seat { width: 2.1rem; height: 2.1rem; margin: 0; padding: 0; font-size: 0.65rem; border-radius: 5px; border: 1px solid var(--muted); background: var(--paper); color: var(--ink); }
+.seat[data-state="held"] { background: var(--muted); border-color: var(--muted); color: var(--paper); cursor: not-allowed; }
+.seat[data-state="sold"] { background: var(--strong); border-color: var(--strong); color: var(--paper); cursor: not-allowed; }
+.seat[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+aside { border: 1px solid var(--line); border-radius: 8px; padding: 1rem; align-self: start; }
+#message { min-height: 1.5rem; color: var(--strong); }
+#order-panel ul { padding-left: 1.1rem; }

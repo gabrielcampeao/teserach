@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tessera</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <h1>Tessera</h1>
+    <label>Event
+      <select id="event" data-testid="event-select"></select>
+    </label>
+  </header>
+  <main>
+    <section aria-labelledby="map-title">
+      <h2 id="map-title">Seats</h2>
+      <p class="legend"><span class="dot available"></span>Available <span class="dot held"></span>Held <span class="dot sold"></span>Sold <span class="dot selected"></span>Your pick</p>
+      <div id="seats" data-testid="seat-map" role="grid"></div>
+    </section>
+    <aside>
+      <p id="selection" data-testid="selection">Pick up to 8 seats.</p>
+      <button id="hold" data-testid="hold-button" disabled>Hold seats</button>
+      <div id="hold-panel" hidden>
+        <p data-testid="hold-status">Seats held for <strong id="countdown"></strong></p>
+        <button id="confirm" data-testid="confirm-button">Confirm order</button>
+      </div>
+      <div id="order-panel" data-testid="order-panel" hidden></div>
+      <p id="message" data-testid="message" role="status"></p>
+    </aside>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>
