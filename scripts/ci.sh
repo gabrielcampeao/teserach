@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+. scripts/dev-env.sh
+
+REGISTRY=localhost:5050
+SHA=$(git rev-parse HEAD)
+TAG=${SHA:0:12}
+REPO=gabrielcampeao/tessera
+GH=$(command -v gh || command -v gh.exe)
+
+status() {
+  "$GH" api --silent "repos/$REPO/statuses/$SHA" \
+    -f state="$1" -f context=ci-local -f description="$2" >/dev/null || true
+}
+
+if [ -n "$(git status --porcelain)" ]; then
+  echo "commit or stash your changes first, CI runs against HEAD" >&2
+  exit 1
+fi
+
+trap 'status failure "failed at: $BASH_COMMAND"' ERR
+status pending "running checks"
+
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+scripts/check-config.sh
+helm lint deploy/chart deploy/data
+helm template tessera deploy/chart >/dev/null
+helm template tessera-data deploy/data >/dev/null
+
+for bin in api worker; do
+  docker build --build-arg BIN="$bin" -t "$REGISTRY/tessera-$bin:$TAG" .
+  docker push "$REGISTRY/tessera-$bin:$TAG"
+done
+
+status success "checks passed, images $TAG pushed"
+echo "images tagged $TAG, Argo CD Image Updater rolls them out"
