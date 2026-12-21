@@ -16,6 +16,10 @@ pub enum AppError {
     Gone,
     #[error("{0}")]
     Validation(String),
+    #[error("{0}")]
+    BadRequest(String),
+    #[error("too many requests, try again in a minute")]
+    RateLimited,
     #[error("idempotency key was already used with a different request")]
     IdempotencyMismatch,
     #[error("internal error")]
@@ -31,6 +35,8 @@ impl AppError {
             AppError::Validation(_) | AppError::IdempotencyMismatch => {
                 StatusCode::UNPROCESSABLE_ENTITY
             }
+            AppError::BadRequest(_) => StatusCode::BAD_REQUEST,
+            AppError::RateLimited => StatusCode::TOO_MANY_REQUESTS,
             AppError::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
@@ -42,6 +48,8 @@ impl AppError {
             AppError::AlreadyConfirmed(_) => "already_confirmed",
             AppError::Gone => "hold_expired",
             AppError::Validation(_) => "validation_failed",
+            AppError::BadRequest(_) => "bad_request",
+            AppError::RateLimited => "rate_limited",
             AppError::IdempotencyMismatch => "idempotency_key_reused",
             AppError::Internal(_) => "internal",
         }

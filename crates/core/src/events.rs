@@ -87,3 +87,13 @@ pub async fn seats(pool: &PgPool, event_id: Uuid) -> Result<Vec<Seat>, AppError>
     .await?;
     Ok(seats)
 }
+
+pub async fn list(pool: &PgPool, limit: i64) -> Result<Vec<Event>, AppError> {
+    let events = sqlx::query_as::<_, Event>(
+        "SELECT id, name, starts_at, price_cents FROM events ORDER BY created_at DESC, id DESC LIMIT $1",
+    )
+    .bind(limit)
+    .fetch_all(pool)
+    .await?;
+    Ok(events)
+}
