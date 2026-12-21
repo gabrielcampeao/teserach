@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.."
 REGISTRY=localhost:5050
 SHA=$(git rev-parse HEAD)
 TAG=${SHA:0:12}
+COMMITTED_AT=$(git log -1 --format=%ct)
 REPO=gabrielcampeao/teserach
 GH=$(command -v gh || command -v gh.exe)
 
@@ -39,7 +40,12 @@ helm template teserach-data deploy/data >/dev/null
 
 for bin in api worker; do
   git archive --format=tar HEAD \
-    | docker build --build-arg BIN="$bin" -t "$REGISTRY/teserach-$bin:$TAG" -
+    | docker build --build-arg BIN="$bin" --build-arg SOURCE_DATE_EPOCH="$COMMITTED_AT" -t "$REGISTRY/teserach-$bin:$TAG" -
+  created=$(docker image inspect --format '{{.Created}}' "$REGISTRY/teserach-$bin:$TAG")
+  if [ "$(date -d "$created" +%s)" != "$COMMITTED_AT" ]; then
+    echo "teserach-$bin:$TAG is dated $created instead of its commit time" >&2
+    false
+  fi
   docker push "$REGISTRY/teserach-$bin:$TAG"
 done
 

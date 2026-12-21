@@ -28,3 +28,4 @@ Every defect that reached a commit gets an entry here. An entry names the sympto
 | [0022](0022-applications-ignored-their-sync-order.md) | Applications ignored their sync order | gitops | manual, see the entry |
 | [0023](0023-syncs-undid-the-autoscaler.md) | Syncs undid the autoscaler | chart | `scripts/check-scaling.sh` |
 | [0024](0024-race-test-matched-a-hidden-element.md) | The race test matched a hidden element | e2e | `two browsers race for one seat and exactly one wins` |
+| [0025](0025-cached-images-were-never-rolled-out.md) | Cached images were never rolled out | ci | date check in `scripts/ci.sh` |
