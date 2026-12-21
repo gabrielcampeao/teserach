@@ -15,6 +15,7 @@ const serverErrors = new Counter("server_errors");
 
 export const options = {
   insecureSkipTLSVerify: true,
+  hosts: { "teserach.localhost": "127.0.0.1" },
   scenarios: {
     contention: {
       executor: "ramping-vus",

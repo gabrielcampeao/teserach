@@ -6,7 +6,6 @@ metadata:
     app.kubernetes.io/name: teserach-api
     {{- include "teserach.labels" . | nindent 4 }}
 spec:
-  replicas: {{ .Values.api.replicas }}
   revisionHistoryLimit: 5
   strategy:
     type: RollingUpdate

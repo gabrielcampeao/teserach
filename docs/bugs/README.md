@@ -26,3 +26,5 @@ Every defect that reached a commit gets an entry here. An entry names the sympto
 | [0020](0020-scripts-were-not-executable.md) | Scripts were not executable in a fresh clone | ci | `scripts/ci.sh` on a Linux filesystem |
 | [0021](0021-database-outages-returned-500.md) | Database outages were reported as internal errors | api | `an_exhausted_pool_answers_503_and_recovers`, `an_unreachable_database_answers_503` |
 | [0022](0022-applications-ignored-their-sync-order.md) | Applications ignored their sync order | gitops | manual, see the entry |
+| [0023](0023-syncs-undid-the-autoscaler.md) | Syncs undid the autoscaler | chart | `scripts/check-scaling.sh` |
+| [0024](0024-race-test-matched-a-hidden-element.md) | The race test matched a hidden element | e2e | `two browsers race for one seat and exactly one wins` |

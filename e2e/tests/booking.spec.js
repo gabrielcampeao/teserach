@@ -56,7 +56,8 @@ test("two browsers race for one seat and exactly one wins", async ({ browser, re
     pages.map(async (page) => {
       const held = page.getByTestId("hold-status");
       const message = page.getByTestId("message");
-      await expect(held.or(message.filter({ hasText: "Someone else just took C5" }))).toBeVisible();
+      const lost = message.filter({ hasText: "Someone else just took C5" });
+      await expect(held.or(lost).filter({ visible: true })).toHaveCount(1);
       return held.isVisible();
     }),
   );

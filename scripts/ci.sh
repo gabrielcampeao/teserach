@@ -32,6 +32,7 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 scripts/check-config.sh
+scripts/check-scaling.sh
 helm lint deploy/chart deploy/data
 helm template teserach deploy/chart >/dev/null
 helm template teserach-data deploy/data >/dev/null
