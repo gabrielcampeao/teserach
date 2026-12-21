@@ -1,35 +1,33 @@
 apiVersion: kyverno.io/v1
 kind: ClusterPolicy
 metadata:
-  name: tessera-images-from-local-registry
+  name: tessera-allowed-images
 spec:
-  validationFailureAction: Enforce
   background: false
   rules:
-    - name: local-registry-only
+    - name: allowlisted-registries
       match:
         any:
           - resources:
               kinds: [Pod]
               namespaces: [tessera]
-              selector:
-                matchExpressions:
-                  - key: app.kubernetes.io/part-of
-                    operator: In
-                    values: [tessera]
       validate:
-        message: Tessera workloads must run images from tessera-registry:5000 with a commit tag.
-        pattern:
-          spec:
-            containers:
-              - image: "tessera-registry:5000/*"
+        failureAction: Enforce
+        message: Pods in tessera may only run commit tagged images from the local registry and the pinned data store images.
+        foreach:
+          - list: "request.object.spec.[containers, initContainers, ephemeralContainers][]"
+            deny:
+              conditions:
+                all:
+                  - key: "{{ regex_match('^(tessera-registry:5000/tessera-(api|worker):[0-9a-f]{12}|ghcr\\.io/cloudnative-pg/postgresql:18\\.1-minimal-trixie|ghcr\\.io/cloudnative-pg/cloudnative-pg:[0-9.]+|redis:8\\.4\\.0-alpine)(@sha256:[0-9a-f]{64})?$', '{{ element.image }}') }}"
+                    operator: Equals
+                    value: false
 ---
 apiVersion: kyverno.io/v1
 kind: ClusterPolicy
 metadata:
   name: tessera-restricted-pods
 spec:
-  validationFailureAction: Enforce
   background: false
   rules:
     - name: non-root-read-only
@@ -40,43 +38,22 @@ spec:
               namespaces: [tessera]
       exclude:
         any:
-          - resources:
-              selector:
-                matchExpressions:
-                  - key: cnpg.io/cluster
-                    operator: Exists
+          - subjects:
+              - kind: ServiceAccount
+                name: cloudnative-pg
+                namespace: cnpg-system
       validate:
-        message: Containers must run as non root, drop all capabilities and set limits.
-        pattern:
-          spec:
-            containers:
-              - securityContext:
-                  runAsNonRoot: true
-                  allowPrivilegeEscalation: false
-                  capabilities:
-                    drop: ["ALL"]
-                resources:
-                  limits:
-                    memory: "?*"
-                    cpu: "?*"
----
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
-metadata:
-  name: tessera-no-latest-tag
-spec:
-  validationFailureAction: Enforce
-  background: false
-  rules:
-    - name: pinned-tags
-      match:
-        any:
-          - resources:
-              kinds: [Pod]
-              namespaces: [tessera]
-      validate:
-        message: Images must use a pinned tag, never latest.
-        pattern:
-          spec:
-            containers:
-              - image: "!*:latest"
+        failureAction: Enforce
+        message: Containers must run as non root, block privilege escalation, drop all capabilities and set CPU and memory limits.
+        foreach:
+          - list: "request.object.spec.[containers, initContainers][]"
+            pattern:
+              securityContext:
+                runAsNonRoot: true
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                limits:
+                  memory: "?*"
+                  cpu: "?*"
