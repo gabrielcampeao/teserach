@@ -4,6 +4,8 @@ use std::time::Duration;
 use futures::future::join_all;
 use reqwest::{Client, StatusCode};
 use serde_json::{Value, json};
+use sqlx::PgPool;
+use sqlx::postgres::PgPoolOptions;
 use teserach_api::AppState;
 use teserach_core::metrics::Metrics;
 use teserach_testkit::{TestDb, TestRedis};
@@ -20,9 +22,14 @@ struct TestApp {
 
 async fn spawn(rate_limit_per_minute: u64) -> TestApp {
     let db = TestDb::start().await;
+    let pool = db.pool.clone();
+    spawn_with_pool(db, pool, rate_limit_per_minute).await
+}
+
+async fn spawn_with_pool(db: TestDb, pool: PgPool, rate_limit_per_minute: u64) -> TestApp {
     let redis = TestRedis::start().await;
     let state = AppState {
-        pool: db.pool.clone(),
+        pool,
         redis: redis.conn.clone(),
         metrics: Arc::new(Metrics::default()),
         hold_ttl: Duration::from_secs(120),
@@ -380,4 +387,54 @@ async fn metrics_stay_off_the_public_listener() {
         .expect("text");
     assert!(!text.contains("PROBE"));
     assert!(text.contains("method=\"other\""));
+}
+
+async fn assert_unavailable(app: &TestApp) {
+    let response = app
+        .http
+        .get(format!("{}/v1/events", app.base))
+        .send()
+        .await
+        .expect("request is sent");
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    let retry_after = response
+        .headers()
+        .get("retry-after")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse::<u64>().ok());
+    assert!(retry_after.is_some_and(|seconds| seconds > 0));
+    let body: Value = response.json().await.expect("body is json");
+    assert_eq!(body["error"], "unavailable");
+}
+
+#[tokio::test]
+async fn an_exhausted_pool_answers_503_and_recovers() {
+    let db = TestDb::start().await;
+    let pool = PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(Duration::from_millis(300))
+        .connect(&db.url)
+        .await
+        .expect("pool connects");
+    let app = spawn_with_pool(db, pool.clone(), 1000).await;
+    let held = pool.acquire().await.expect("connection is free");
+    assert_unavailable(&app).await;
+    drop(held);
+    assert_eq!(app.get("/v1/events").await.0, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn an_unreachable_database_answers_503() {
+    let db = TestDb::start().await;
+    let unused = TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("port is free");
+    let address = unused.local_addr().expect("address");
+    drop(unused);
+    let pool = PgPoolOptions::new()
+        .acquire_timeout(Duration::from_millis(300))
+        .connect_lazy(&format!("postgres://postgres:postgres@{address}/missing"))
+        .expect("url parses");
+    let app = spawn_with_pool(db, pool, 1000).await;
+    assert_unavailable(&app).await;
 }
