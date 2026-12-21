@@ -1,7 +1,7 @@
 # 0003: Image build failed after every test had passed
 
 **Found while:** running `scripts/ci.sh` on a fresh WSL Ubuntu with the distribution `docker.io` package
-**Fixed in:** the commit that adds this entry
+**Fixed in:** `bd96f0f ci: fail fast when BuildKit is missing`
 
 ## Symptom
 
