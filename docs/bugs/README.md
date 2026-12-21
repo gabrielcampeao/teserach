@@ -1,6 +1,6 @@
 # Bug ledger
 
-Every defect that reached a commit gets an entry here. An entry names the symptom, the root cause, the fix, and the automated check that now fails if the defect comes back. A bug is closed only when that check exists and runs in `scripts/ci.sh`.
+Every defect that reached a commit gets an entry here. An entry names the symptom, the root cause, the fix, and the automated check that now fails if the defect comes back. The check runs in `scripts/ci.sh` unless the entry says otherwise.
 
 | Id | Title | Area | Guarded by |
 |----|-------|------|------------|
@@ -18,3 +18,5 @@ Every defect that reached a commit gets an entry here. An entry names the sympto
 | [0012](0012-image-rollouts-could-be-reverted.md) | Automatic image rollouts could be reverted | gitops | `ignoreDifferences` on `root` |
 | [0013](0013-request-methods-grew-metric-labels.md) | Arbitrary request methods grew the metrics registry | api | `metrics_stay_off_the_public_listener` |
 | [0014](0014-test-fixtures-failed-after-a-docker-restart.md) | Test fixtures failed after a Docker restart | tests | cold start run after `docker stop` |
+| [0015](0015-control-plane-died-after-a-restart.md) | The control plane died after a cluster restart | cluster | `scripts/check-config.sh` |
+| [0016](0016-wsl-stopped-the-cluster-when-idle.md) | WSL stopped the cluster when no session was open | host | manual, see the entry |

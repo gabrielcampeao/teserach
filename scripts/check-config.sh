@@ -17,6 +17,7 @@ while read -r port; do
 done < <(grep -E '^\s+- port:' cluster/k3d.yaml | awk '{print $3}')
 
 grep -q 'hostIP: "\?127.0.0.1' cluster/k3d.yaml || fail "the Kubernetes API must listen on 127.0.0.1"
+grep -qE '^subnet: [0-9.]+/[0-9]+$' cluster/k3d.yaml || fail "cluster/k3d.yaml needs a fixed subnet, see bug 0015"
 
 if grep -rn --include='*.yaml' -E '^\s*image: [^!]*:latest' deploy; then
   fail "images under deploy must use pinned tags"
