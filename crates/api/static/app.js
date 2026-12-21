@@ -180,18 +180,31 @@ function resetHold() {
   loadSeats();
 }
 
+function addOption(select, event) {
+  const option = document.createElement("option");
+  option.value = event.id;
+  option.textContent = event.name;
+  select.append(option);
+}
+
 async function loadEvents() {
   const { body } = await api("/v1/events");
+  const events = Array.isArray(body) ? body : [];
   const select = $("event");
   select.replaceChildren();
-  for (const event of body) {
-    const option = document.createElement("option");
-    option.value = event.id;
-    option.textContent = event.name;
-    select.append(option);
-  }
+  for (const event of events) addOption(select, event);
+
   const wanted = new URLSearchParams(location.search).get("event");
-  state.eventId = body.some((e) => e.id === wanted) ? wanted : body[0] ? body[0].id : null;
+  if (wanted && !events.some((e) => e.id === wanted)) {
+    const { status, body: event } = await api(`/v1/events/${encodeURIComponent(wanted)}`);
+    if (status === 200) {
+      addOption(select, event);
+      events.push(event);
+    } else {
+      say("That event does not exist. Showing the latest event instead.");
+    }
+  }
+  state.eventId = events.some((e) => e.id === wanted) ? wanted : events[0] ? events[0].id : null;
   select.value = state.eventId || "";
   await loadSeats();
 }

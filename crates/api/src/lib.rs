@@ -30,15 +30,34 @@ pub fn router(state: AppState) -> Router {
     routes::router(state)
 }
 
+pub fn metrics_router(state: AppState) -> Router {
+    routes::metrics_router(state)
+}
+
 pub async fn serve(
     listener: tokio::net::TcpListener,
+    metrics_listener: tokio::net::TcpListener,
     state: AppState,
     shutdown: impl std::future::Future<Output = ()> + Send + 'static,
 ) -> std::io::Result<()> {
-    axum::serve(
+    let (stop_tx, stop_rx) = tokio::sync::watch::channel(false);
+    let mut metrics_stop = stop_rx.clone();
+    let metrics = tokio::spawn(
+        axum::serve(metrics_listener, metrics_router(state.clone()))
+            .with_graceful_shutdown(async move {
+                let _ = metrics_stop.changed().await;
+            })
+            .into_future(),
+    );
+    let result = axum::serve(
         listener,
         router(state).into_make_service_with_connect_info::<SocketAddr>(),
     )
-    .with_graceful_shutdown(shutdown)
-    .await
+    .with_graceful_shutdown(async move {
+        shutdown.await;
+        let _ = stop_tx.send(true);
+    })
+    .await;
+    let _ = metrics.await;
+    result
 }

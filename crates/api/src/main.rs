@@ -68,9 +68,11 @@ async fn main() -> anyhow::Result<()> {
     };
 
     let bind = var("BIND_ADDR", "0.0.0.0:8080");
+    let metrics_bind = var("METRICS_ADDR", "0.0.0.0:9090");
     let listener = tokio::net::TcpListener::bind(&bind).await?;
-    tracing::info!(%bind, "api listening");
-    teserach_api::serve(listener, state, shutdown_signal()).await?;
+    let metrics_listener = tokio::net::TcpListener::bind(&metrics_bind).await?;
+    tracing::info!(%bind, %metrics_bind, "api listening");
+    teserach_api::serve(listener, metrics_listener, state, shutdown_signal()).await?;
     Ok(())
 }
 

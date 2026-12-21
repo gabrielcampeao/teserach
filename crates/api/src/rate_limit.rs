@@ -81,8 +81,14 @@ pub async fn observe(State(state): State<AppState>, req: Request, next: Next) ->
     }
 
     let status = response.status().as_u16().to_string();
+    let method_label = match method {
+        Method::GET => "GET",
+        Method::POST => "POST",
+        Method::HEAD => "HEAD",
+        _ => "other",
+    };
     let labels = [
-        ("method", method.as_str()),
+        ("method", method_label),
         ("route", route.as_str()),
         ("status", status.as_str()),
     ];

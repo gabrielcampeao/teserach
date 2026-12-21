@@ -13,6 +13,7 @@ const ADMIN: &str = "test-admin-token-0123456789abcdef";
 
 struct TestApp {
     base: String,
+    metrics_base: String,
     http: Client,
     _db: TestDb,
 }
@@ -34,10 +35,20 @@ async fn spawn(rate_limit_per_minute: u64) -> TestApp {
     let listener = TcpListener::bind("127.0.0.1:0")
         .await
         .expect("port is free");
+    let metrics_listener = TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("port is free");
     let base = format!("http://{}", listener.local_addr().expect("address"));
-    tokio::spawn(teserach_api::serve(listener, state, std::future::pending()));
+    let metrics_base = format!("http://{}", metrics_listener.local_addr().expect("address"));
+    tokio::spawn(teserach_api::serve(
+        listener,
+        metrics_listener,
+        state,
+        std::future::pending(),
+    ));
     TestApp {
         base,
+        metrics_base,
         http: Client::new(),
         _db: db,
     }
@@ -269,7 +280,7 @@ async fn health_ready_metrics_and_page() {
     app.event().await;
     let metrics = app
         .http
-        .get(format!("{}/metrics", app.base))
+        .get(format!("{}/metrics", app.metrics_base))
         .send()
         .await
         .expect("metrics")
@@ -337,4 +348,36 @@ async fn malformed_forwarded_headers_share_one_bucket() {
         statuses.push(app.anonymous_hold(garbage).await);
     }
     assert!(statuses.contains(&StatusCode::TOO_MANY_REQUESTS));
+}
+
+#[tokio::test]
+async fn metrics_stay_off_the_public_listener() {
+    let app = spawn(0).await;
+    let public = app
+        .http
+        .get(format!("{}/metrics", app.base))
+        .send()
+        .await
+        .expect("request is sent");
+    assert_eq!(public.status(), StatusCode::NOT_FOUND);
+
+    for i in 0..5 {
+        let method = reqwest::Method::from_bytes(format!("PROBE{i}").as_bytes()).expect("method");
+        app.http
+            .request(method, format!("{}/healthz", app.base))
+            .send()
+            .await
+            .expect("request is sent");
+    }
+    let text = app
+        .http
+        .get(format!("{}/metrics", app.metrics_base))
+        .send()
+        .await
+        .expect("metrics")
+        .text()
+        .await
+        .expect("text");
+    assert!(!text.contains("PROBE"));
+    assert!(text.contains("method=\"other\""));
 }

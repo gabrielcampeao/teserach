@@ -20,6 +20,13 @@ use uuid::Uuid;
 use crate::extract::JsonBody;
 use crate::{AppState, page, rate_limit};
 
+pub fn metrics_router(state: AppState) -> Router {
+    Router::new()
+        .route("/metrics", get(metrics))
+        .route("/healthz", get(|| async { "ok" }))
+        .with_state(state)
+}
+
 pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/", get(page::index))
@@ -33,7 +40,6 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/orders/{id}", get(get_order))
         .route("/healthz", get(|| async { "ok" }))
         .route("/readyz", get(ready))
-        .route("/metrics", get(metrics))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             rate_limit::observe,
