@@ -47,6 +47,7 @@ for bin in api worker; do
     false
   fi
   docker push "$REGISTRY/teserach-$bin:$TAG"
+  scripts/image-signing.sh sign "teserach-$bin" "$TAG"
 done
 
 scripts/git-mirror.sh publish "$SHA"

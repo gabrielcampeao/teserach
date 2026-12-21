@@ -43,6 +43,11 @@ ensure_secret teserach teserach-admin \
   --from-literal=order-token-secret="$(random_secret)$(random_secret)"
 ensure_secret monitoring grafana-admin --from-literal=user=admin --from-literal=password="$(random_secret)"
 
+kubectl create namespace kyverno --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+kubectl -n kyverno create configmap teserach-image-signing \
+  --from-file=cosign.pub="$(scripts/image-signing.sh public-key)" \
+  --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+
 if ! kubectl -n argocd get application teserach >/dev/null 2>&1; then
   kubectl create --dry-run=client -o json -f deploy/argocd/apps/teserach.yaml \
     | jq --arg tag "$tag" '

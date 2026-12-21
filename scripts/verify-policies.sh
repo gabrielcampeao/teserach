@@ -1,8 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-TAG=${1:-000000000000}
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+published=$(scripts/git-mirror.sh published)
+TAG=${1:-${published:0:12}}
 IMAGE="teserach-registry:5000/teserach-api:$TAG"
+UNSIGNED=teserach-api:000000000000
+
+printf 'FROM scratch\nLABEL purpose=policy-probe\n' \
+  | docker build --quiet --build-arg SOURCE_DATE_EPOCH=0 -t "localhost:5050/$UNSIGNED" - >/dev/null
+docker push --quiet "localhost:5050/$UNSIGNED" >/dev/null
 failed=0
 
 pod() {
@@ -50,5 +58,6 @@ expect denied "an image outside the allowlist" "commit tagged images" < <(pod "n
 expect denied "a latest tag" "commit tagged images" < <(pod "teserach-registry:5000/teserach-api:latest" true "$LIMITS")
 expect denied "a root container" "non root" < <(pod "$IMAGE" false "$LIMITS")
 expect denied "a container without limits" "memory limits" < <(pod "$IMAGE" true "{}")
+expect denied "an unsigned image" "must be signed" < <(pod "teserach-registry:5000/$UNSIGNED" true "$LIMITS")
 
 exit $failed
