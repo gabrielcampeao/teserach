@@ -5,6 +5,15 @@ configs:
     server.insecure: true
   cm:
     timeout.reconciliation: 60s
+    resource.customizations.health.argoproj.io_Application: |
+      hs = {}
+      hs.status = "Progressing"
+      hs.message = ""
+      if obj.status ~= nil and obj.status.health ~= nil then
+        hs.status = obj.status.health.status or "Progressing"
+        hs.message = obj.status.health.message or ""
+      end
+      return hs
 dex:
   enabled: false
 notifications:

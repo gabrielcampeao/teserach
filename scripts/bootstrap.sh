@@ -7,6 +7,14 @@ ARGOCD_CHART_VERSION=10.20.12
 
 kubectl config use-context k3d-teserach >/dev/null
 
+sha=$(scripts/git-mirror.sh published) || { echo "nothing is published yet, run scripts/ci.sh first" >&2; exit 1; }
+tag=${sha:0:12}
+for bin in api worker; do
+  curl -fsS -o /dev/null -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' \
+    "http://localhost:5050/v2/teserach-$bin/manifests/$tag" \
+    || { echo "teserach-$bin:$tag is not in the registry, run scripts/ci.sh first" >&2; exit 1; }
+done
+
 random_secret() {
   head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 32
 }
@@ -34,6 +42,17 @@ ensure_secret teserach teserach-admin \
   --from-literal=token="$(random_secret)" \
   --from-literal=order-token-secret="$(random_secret)$(random_secret)"
 ensure_secret monitoring grafana-admin --from-literal=user=admin --from-literal=password="$(random_secret)"
+
+if ! kubectl -n argocd get application teserach >/dev/null 2>&1; then
+  kubectl create --dry-run=client -o json -f deploy/argocd/apps/teserach.yaml \
+    | jq --arg tag "$tag" '
+        del(.spec.syncPolicy.automated)
+        | .spec.source.helm.parameters = [
+            { name: "api.image.tag", value: $tag, forceString: true },
+            { name: "worker.image.tag", value: $tag, forceString: true }
+          ]' \
+    | kubectl create -f -
+fi
 
 kubectl apply -f deploy/argocd/root.yaml
 echo "Argo CD now syncs deploy/argocd/apps from the local git mirror"

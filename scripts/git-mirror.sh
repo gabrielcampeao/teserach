@@ -22,5 +22,6 @@ start() {
 case "${1:-}" in
   start) start ;;
   publish) start && git push --quiet "$bare" "${2:-HEAD}:refs/heads/main" ;;
-  *) echo "usage: $0 start | publish [commit]" >&2 && exit 1 ;;
+  published) git --git-dir="$bare" rev-parse --verify --quiet refs/heads/main ;;
+  *) echo "usage: $0 start | publish [commit] | published" >&2 && exit 1 ;;
 esac

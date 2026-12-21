@@ -12,8 +12,10 @@ A new cluster starts with an empty registry, so the default tag in the chart was
 
 ## Fix
 
-The updater uses `forceUpdate`, so it sets both images before either one runs. Sync retries use `refresh`.
+The first attempt relied on `forceUpdate` in Image Updater and `refresh` in the sync retries. The bug came back on the next new cluster, because the first sync had already started with the old tag and its migration Job never finished.
+
+`scripts/bootstrap.sh` now creates the teserach Application with the tag that the pipeline last published, before anything can sync it. It stops with a clear message if that tag is missing from the registry.
 
 ## Regression check
 
-None is automated. Both image parameters must appear on the teserach Application after `scripts/bootstrap.sh`.
+None is automated. On a new cluster, the first `teserach-migrate` Job must use the published tag.
