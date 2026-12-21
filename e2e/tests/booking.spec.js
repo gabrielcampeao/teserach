@@ -113,3 +113,13 @@ test("requests spread across api replicas", async ({ request }) => {
   }
   expect(servers.size).toBeGreaterThanOrEqual(2);
 });
+
+test("a link to an older event opens that event", async ({ page, request }, info) => {
+  const old = await createEvent(request, `Old ${info.project.name} ${Date.now()}`);
+  for (let i = 0; i < 21; i += 1) {
+    await createEvent(request, `Newer ${info.project.name} ${i} ${Date.now()}`);
+  }
+  await page.goto(`/?event=${old.id}`);
+  await expect(page.getByTestId("event-select")).toHaveValue(old.id);
+  await expect(page.getByTestId("seat-A1")).toBeVisible();
+});
