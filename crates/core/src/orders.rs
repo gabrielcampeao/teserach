@@ -40,7 +40,7 @@ impl OrderTokens {
     fn mac(&self, order_id: Uuid) -> Hmac<Sha256> {
         let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(&self.secret)
             .unwrap_or_else(|_| unreachable!("HMAC accepts keys of any length"));
-        mac.update(b"tessera order access v1");
+        mac.update(b"teserach order access v1");
         mac.update(order_id.as_bytes());
         mac
     }

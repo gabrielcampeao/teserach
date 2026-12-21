@@ -15,9 +15,9 @@ spec:
       valuesObject:
         config:
           registries:
-            - name: tessera
-              prefix: tessera-registry:5000
-              api_url: http://tessera-registry:5000
+            - name: teserach
+              prefix: teserach-registry:5000
+              api_url: http://teserach-registry:5000
               insecure: true
               default: true
   destination:

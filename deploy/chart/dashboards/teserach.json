@@ -1,6 +1,6 @@
 {
-  "title": "Tessera",
-  "uid": "tessera",
+  "title": "Teserach",
+  "uid": "teserach",
   "schemaVersion": 41,
   "time": {
     "from": "now-30m",
@@ -31,7 +31,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (pod) (rate(tessera_http_requests_total[1m]))",
+          "expr": "sum by (pod) (rate(teserach_http_requests_total[1m]))",
           "legendFormat": "{{pod}}"
         }
       ]
@@ -59,7 +59,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le, route) (rate(tessera_http_request_duration_seconds_bucket[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (le, route) (rate(teserach_http_request_duration_seconds_bucket[5m])))",
           "legendFormat": "{{route}}"
         }
       ]
@@ -87,7 +87,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (result) (rate(tessera_holds_total[1m]))",
+          "expr": "sum by (result) (rate(teserach_holds_total[1m]))",
           "legendFormat": "{{result}}"
         }
       ]
@@ -115,7 +115,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (result) (rate(tessera_orders_total[1m]))",
+          "expr": "sum by (result) (rate(teserach_orders_total[1m]))",
           "legendFormat": "{{result}}"
         }
       ]
@@ -143,7 +143,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (result) (rate(tessera_ticket_messages_total[1m]))",
+          "expr": "sum by (result) (rate(teserach_ticket_messages_total[1m]))",
           "legendFormat": "{{result}}"
         }
       ]
@@ -171,12 +171,12 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(tessera_holds_expired_total[5m]))",
+          "expr": "sum(rate(teserach_holds_expired_total[5m]))",
           "legendFormat": "expired"
         },
         {
           "refId": "B",
-          "expr": "sum(rate(tessera_outbox_published_total[5m]))",
+          "expr": "sum(rate(teserach_outbox_published_total[5m]))",
           "legendFormat": "published"
         }
       ]
@@ -204,7 +204,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (route) (rate(tessera_http_requests_total{status=~\"5..\"}[1m]))",
+          "expr": "sum by (route) (rate(teserach_http_requests_total{status=~\"5..\"}[1m]))",
           "legendFormat": "{{route}}"
         }
       ]
@@ -214,6 +214,6 @@
     "list": []
   },
   "tags": [
-    "tessera"
+    "teserach"
   ]
 }

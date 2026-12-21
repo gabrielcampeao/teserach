@@ -1,17 +1,17 @@
-{{- define "tessera.labels" -}}
-app.kubernetes.io/part-of: tessera
+{{- define "teserach.labels" -}}
+app.kubernetes.io/part-of: teserach
 app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end }}
 
-{{- define "tessera.apiImage" -}}
+{{- define "teserach.apiImage" -}}
 {{ .Values.api.image.name }}:{{ .Values.api.image.tag }}
 {{- end }}
 
-{{- define "tessera.workerImage" -}}
+{{- define "teserach.workerImage" -}}
 {{ .Values.worker.image.name }}:{{ .Values.worker.image.tag }}
 {{- end }}
 
-{{- define "tessera.securityContext" -}}
+{{- define "teserach.securityContext" -}}
 allowPrivilegeEscalation: false
 readOnlyRootFilesystem: true
 runAsNonRoot: true
@@ -23,7 +23,7 @@ seccompProfile:
   type: RuntimeDefault
 {{- end }}
 
-{{- define "tessera.env" -}}
+{{- define "teserach.env" -}}
 - name: DATABASE_URL
   valueFrom:
     secretKeyRef:
@@ -42,7 +42,7 @@ seccompProfile:
       fieldPath: metadata.name
 {{- end }}
 
-{{- define "tessera.spread" -}}
+{{- define "teserach.spread" -}}
 topologySpreadConstraints:
   - maxSkew: 1
     topologyKey: kubernetes.io/hostname

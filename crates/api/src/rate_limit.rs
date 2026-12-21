@@ -5,7 +5,7 @@ use axum::extract::{ConnectInfo, MatchedPath, Request, State};
 use axum::http::{HeaderValue, Method};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
-use tessera_core::AppError;
+use teserach_core::AppError;
 
 use crate::AppState;
 
@@ -42,7 +42,7 @@ async fn over_limit(state: &AppState, ip: &str) -> bool {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs() / 60)
         .unwrap_or_default();
-    let key = format!("tessera:rate:{ip}:{minute}");
+    let key = format!("teserach:rate:{ip}:{minute}");
     let mut redis = state.redis.clone();
     let counted: Result<(u64,), redis::RedisError> = redis::pipe()
         .atomic()
@@ -55,7 +55,7 @@ async fn over_limit(state: &AppState, ip: &str) -> bool {
         Ok((count,)) => count > state.rate_limit_per_minute,
         Err(err) => {
             tracing::warn!(error = %err, "rate limiter unavailable, letting the request through");
-            state.metrics.inc("tessera_rate_limiter_errors_total", &[]);
+            state.metrics.inc("teserach_rate_limiter_errors_total", &[]);
             false
         }
     }
@@ -86,9 +86,9 @@ pub async fn observe(State(state): State<AppState>, req: Request, next: Next) ->
         ("route", route.as_str()),
         ("status", status.as_str()),
     ];
-    state.metrics.inc("tessera_http_requests_total", &labels);
+    state.metrics.inc("teserach_http_requests_total", &labels);
     state.metrics.observe(
-        "tessera_http_request_duration_seconds",
+        "teserach_http_request_duration_seconds",
         &[("route", route.as_str())],
         started.elapsed().as_secs_f64(),
     );

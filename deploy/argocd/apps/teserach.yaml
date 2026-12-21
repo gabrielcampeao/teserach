@@ -1,19 +1,19 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: tessera
+  name: teserach
   namespace: argocd
   annotations:
     argocd.argoproj.io/sync-wave: "3"
 spec:
   project: default
   source:
-    repoURL: git@github.com:gabrielcampeao/tessera.git
+    repoURL: git@github.com:gabrielcampeao/teserach.git
     targetRevision: main
     path: deploy/chart
   destination:
     server: https://kubernetes.default.svc
-    namespace: tessera
+    namespace: teserach
   syncPolicy:
     automated:
       prune: true

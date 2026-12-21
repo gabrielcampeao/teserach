@@ -1,7 +1,7 @@
 apiVersion: kyverno.io/v1
 kind: ClusterPolicy
 metadata:
-  name: tessera-allowed-images
+  name: teserach-allowed-images
 spec:
   background: false
   rules:
@@ -10,23 +10,23 @@ spec:
         any:
           - resources:
               kinds: [Pod]
-              namespaces: [tessera]
+              namespaces: [teserach]
       validate:
         failureAction: Enforce
-        message: Pods in tessera may only run commit tagged images from the local registry and the pinned data store images.
+        message: Pods in teserach may only run commit tagged images from the local registry and the pinned data store images.
         foreach:
           - list: "request.object.spec.[containers, initContainers, ephemeralContainers][]"
             deny:
               conditions:
                 all:
-                  - key: "{{ regex_match('^(tessera-registry:5000/tessera-(api|worker):[0-9a-f]{12}|ghcr\\.io/cloudnative-pg/postgresql:18\\.1-minimal-trixie|ghcr\\.io/cloudnative-pg/cloudnative-pg:[0-9.]+|redis:8\\.4\\.0-alpine)(@sha256:[0-9a-f]{64})?$', '{{ element.image }}') }}"
+                  - key: "{{ regex_match('^(teserach-registry:5000/teserach-(api|worker):[0-9a-f]{12}|ghcr\\.io/cloudnative-pg/postgresql:18\\.1-minimal-trixie|ghcr\\.io/cloudnative-pg/cloudnative-pg:[0-9.]+|redis:8\\.4\\.0-alpine)(@sha256:[0-9a-f]{64})?$', '{{ element.image }}') }}"
                     operator: Equals
                     value: false
 ---
 apiVersion: kyverno.io/v1
 kind: ClusterPolicy
 metadata:
-  name: tessera-restricted-pods
+  name: teserach-restricted-pods
 spec:
   background: false
   rules:
@@ -35,7 +35,7 @@ spec:
         any:
           - resources:
               kinds: [Pod]
-              namespaces: [tessera]
+              namespaces: [teserach]
       exclude:
         any:
           - subjects:

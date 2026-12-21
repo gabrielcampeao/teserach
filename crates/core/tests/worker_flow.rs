@@ -1,12 +1,12 @@
-use tessera_testkit as common;
+use teserach_testkit as common;
 
 use std::time::Duration;
 
 use futures::future::join_all;
-use tessera_core::orders::{self, PlaceOrder};
-use tessera_core::outbox::{self, OrderConfirmed};
-use tessera_core::{expiry, holds, tickets};
-use tessera_testkit::{TestDb, TestRedis};
+use teserach_core::orders::{self, PlaceOrder};
+use teserach_core::outbox::{self, OrderConfirmed};
+use teserach_core::{expiry, holds, tickets};
+use teserach_testkit::{TestDb, TestRedis};
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn two_sweepers_release_each_hold_once() {

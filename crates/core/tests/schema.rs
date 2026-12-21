@@ -1,6 +1,6 @@
-use tessera_testkit as common;
+use teserach_testkit as common;
 
-use tessera_testkit::TestDb;
+use teserach_testkit::TestDb;
 
 #[tokio::test]
 async fn migrations_create_all_tables() {
@@ -61,15 +61,15 @@ async fn concurrent_migrations_apply_once() {
     let runs = (0..4).map(|_| {
         let url = db.url.clone();
         tokio::spawn(async move {
-            let pool = tessera_core::db::connect(&url, 2).await.expect("pool");
-            tessera_core::db::migrate(&pool).await
+            let pool = teserach_core::db::connect(&url, 2).await.expect("pool");
+            teserach_core::db::migrate(&pool).await
         })
     });
     for run in futures::future::join_all(runs).await {
         run.expect("task finishes").expect("migration succeeds");
     }
     let applied = common::count(&db.pool, "SELECT count(*) FROM _sqlx_migrations").await;
-    let expected = i64::try_from(tessera_core::db::MIGRATOR.iter().count()).expect("fits");
+    let expected = i64::try_from(teserach_core::db::MIGRATOR.iter().count()).expect("fits");
     assert_eq!(applied, expected);
     let failed = common::count(
         &db.pool,

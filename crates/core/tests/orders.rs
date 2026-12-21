@@ -1,11 +1,11 @@
-use tessera_testkit as common;
+use teserach_testkit as common;
 
 use std::time::Duration;
 
 use futures::future::join_all;
-use tessera_core::orders::{self, PlaceOrder};
-use tessera_core::{AppError, holds};
-use tessera_testkit::TestDb;
+use teserach_core::orders::{self, PlaceOrder};
+use teserach_core::{AppError, holds};
+use teserach_testkit::TestDb;
 use uuid::Uuid;
 
 const TTL: Duration = Duration::from_secs(300);
@@ -289,7 +289,7 @@ async fn order_lookup_requires_the_access_token() {
     assert!(stored.get("access_token").is_none());
     assert!(!stored.to_string().contains(&token));
 
-    let other = tessera_core::orders::OrderTokens::new(&[7u8; 32]).expect("secret is long enough");
+    let other = teserach_core::orders::OrderTokens::new(&[7u8; 32]).expect("secret is long enough");
     assert!(matches!(
         orders::get(&db.pool, &other, id, &token).await,
         Err(AppError::NotFound)

@@ -6,7 +6,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: git@github.com:gabrielcampeao/tessera.git
+    repoURL: git@github.com:gabrielcampeao/teserach.git
     targetRevision: main
     path: deploy/argocd/apps
   destination:

@@ -88,15 +88,15 @@ mod tests {
     #[test]
     fn renders_counters_and_cumulative_buckets() {
         let m = Metrics::default();
-        m.inc("tessera_holds_total", &[("result", "created")]);
-        m.inc("tessera_holds_total", &[("result", "created")]);
+        m.inc("teserach_holds_total", &[("result", "created")]);
+        m.inc("teserach_holds_total", &[("result", "created")]);
         m.observe(
-            "tessera_http_request_duration_seconds",
+            "teserach_http_request_duration_seconds",
             &[("route", "/v1/holds")],
             0.02,
         );
         let text = m.render();
-        assert!(text.contains("tessera_holds_total{result=\"created\"} 2"));
+        assert!(text.contains("teserach_holds_total{result=\"created\"} 2"));
         assert!(text.contains("le=\"0.01\"} 0"));
         assert!(text.contains("le=\"0.025\"} 1"));
         assert!(text.contains("le=\"+Inf\"} 1"));

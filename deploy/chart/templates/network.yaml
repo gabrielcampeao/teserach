@@ -5,7 +5,7 @@ metadata:
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/name: tessera-api
+      app.kubernetes.io/name: teserach-api
   policyTypes: [Ingress]
   ingress:
     - from:
@@ -31,7 +31,7 @@ metadata:
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/name: tessera-worker
+      app.kubernetes.io/name: teserach-worker
   policyTypes: [Ingress]
   ingress:
     - from:
@@ -50,5 +50,5 @@ spec:
     matchExpressions:
       - key: app.kubernetes.io/name
         operator: In
-        values: [tessera-migrate, tessera-purge-keys]
+        values: [teserach-migrate, teserach-purge-keys]
   policyTypes: [Ingress]

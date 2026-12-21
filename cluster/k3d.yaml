@@ -1,7 +1,7 @@
 apiVersion: k3d.io/v1alpha5
 kind: Simple
 metadata:
-  name: tessera
+  name: teserach
 servers: 1
 agents: 2
 image: rancher/k3s:v1.37.4-k3s1
@@ -17,7 +17,7 @@ ports:
       - loadbalancer
 registries:
   create:
-    name: tessera-registry
+    name: teserach-registry
     host: 127.0.0.1
     hostPort: "5050"
 options:

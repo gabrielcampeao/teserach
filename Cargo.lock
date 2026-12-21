@@ -2754,7 +2754,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "tessera-api"
+name = "teserach-api"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -2767,8 +2767,8 @@ dependencies = [
  "serde_json",
  "sha2 0.11.3",
  "sqlx",
- "tessera-core",
- "tessera-testkit",
+ "teserach-core",
+ "teserach-testkit",
  "tokio",
  "tower-http 0.7.1",
  "tracing",
@@ -2777,7 +2777,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "tessera-core"
+name = "teserach-core"
 version = "0.1.0"
 dependencies = [
  "axum",
@@ -2790,7 +2790,7 @@ dependencies = [
  "serde_json",
  "sha2 0.11.3",
  "sqlx",
- "tessera-testkit",
+ "teserach-testkit",
  "thiserror",
  "tokio",
  "tracing",
@@ -2798,13 +2798,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "tessera-testkit"
+name = "teserach-testkit"
 version = "0.1.0"
 dependencies = [
  "chrono",
  "redis",
  "sqlx",
- "tessera-core",
+ "teserach-core",
  "testcontainers",
  "testcontainers-modules",
  "tokio",
@@ -2812,14 +2812,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "tessera-worker"
+name = "teserach-worker"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "axum",
  "redis",
  "sqlx",
- "tessera-core",
+ "teserach-core",
  "tokio",
  "tracing",
  "tracing-subscriber",

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const ADMIN_TOKEN = process.env.TESSERA_ADMIN_TOKEN;
+const ADMIN_TOKEN = process.env.TESERACH_ADMIN_TOKEN;
 
 async function createEvent(request, name) {
   const response = await request.post("/v1/events", {

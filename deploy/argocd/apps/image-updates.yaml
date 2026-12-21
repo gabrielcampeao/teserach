@@ -1,7 +1,7 @@
 apiVersion: argocd-image-updater.argoproj.io/v1alpha1
 kind: ImageUpdater
 metadata:
-  name: tessera
+  name: teserach
   namespace: argocd
   annotations:
     argocd.argoproj.io/sync-wave: "4"
@@ -13,16 +13,16 @@ spec:
     updateStrategy: newest-build
     allowTags: "regexp:^[0-9a-f]{12}$"
   applicationRefs:
-    - namePattern: tessera
+    - namePattern: teserach
       images:
         - alias: api
-          imageName: tessera-registry:5000/tessera-api
+          imageName: teserach-registry:5000/teserach-api
           manifestTargets:
             helm:
               name: api.image.name
               tag: api.image.tag
         - alias: worker
-          imageName: tessera-registry:5000/tessera-worker
+          imageName: teserach-registry:5000/teserach-worker
           manifestTargets:
             helm:
               name: worker.image.name

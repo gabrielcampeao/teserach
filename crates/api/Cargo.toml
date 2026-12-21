@@ -1,5 +1,5 @@
 [package]
-name = "tessera-api"
+name = "teserach-api"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,7 +15,7 @@ serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 sqlx.workspace = true
-tessera-core = { path = "../core" }
+teserach-core = { path = "../core" }
 tokio.workspace = true
 tower-http.workspace = true
 tracing.workspace = true
@@ -25,7 +25,7 @@ uuid.workspace = true
 [dev-dependencies]
 futures.workspace = true
 reqwest.workspace = true
-tessera-testkit = { path = "../testkit" }
+teserach-testkit = { path = "../testkit" }
 
 [lints]
 workspace = true

@@ -11,9 +11,9 @@ use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_json::json;
 use sha2::{Digest, Sha256};
-use tessera_core::events::{self, NewEvent};
-use tessera_core::orders::{self, PlaceOrder};
-use tessera_core::{AppError, holds, tickets};
+use teserach_core::events::{self, NewEvent};
+use teserach_core::orders::{self, PlaceOrder};
+use teserach_core::{AppError, holds, tickets};
 use tower_http::trace::TraceLayer;
 use uuid::Uuid;
 
@@ -125,7 +125,7 @@ async fn create_hold(
     };
     state
         .metrics
-        .inc("tessera_holds_total", &[("result", outcome)]);
+        .inc("teserach_holds_total", &[("result", outcome)]);
     Ok((StatusCode::CREATED, Json(result?)).into_response())
 }
 
@@ -148,7 +148,7 @@ async fn place_order(
     };
     state
         .metrics
-        .inc("tessera_orders_total", &[("result", outcome)]);
+        .inc("teserach_orders_total", &[("result", outcome)]);
     Ok((status, Json(stored.body)).into_response())
 }
 

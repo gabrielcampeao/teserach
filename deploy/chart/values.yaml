@@ -1,13 +1,13 @@
-host: tessera.localhost
-clusterIssuer: tessera-ca
-databaseSecret: tessera-db-app
-redisSecret: tessera-redis
-adminSecret: tessera-admin
-redisHost: tessera-redis
+host: teserach.localhost
+clusterIssuer: teserach-ca
+databaseSecret: teserach-db-app
+redisSecret: teserach-redis
+adminSecret: teserach-admin
+redisHost: teserach-redis
 
 api:
   image:
-    name: tessera-registry:5000/tessera-api
+    name: teserach-registry:5000/teserach-api
     tag: bootstrap
   replicas: 2
   maxReplicas: 6
@@ -20,7 +20,7 @@ api:
 
 worker:
   image:
-    name: tessera-registry:5000/tessera-worker
+    name: teserach-registry:5000/teserach-worker
     tag: bootstrap
   replicas: 2
   resources:

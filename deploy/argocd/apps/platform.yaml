@@ -8,14 +8,14 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: git@github.com:gabrielcampeao/tessera.git
+    repoURL: git@github.com:gabrielcampeao/teserach.git
     targetRevision: main
     path: deploy/platform
     directory:
       recurse: true
   destination:
     server: https://kubernetes.default.svc
-    namespace: tessera
+    namespace: teserach
   syncPolicy:
     automated:
       prune: true

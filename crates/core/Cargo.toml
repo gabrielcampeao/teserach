@@ -1,5 +1,5 @@
 [package]
-name = "tessera-core"
+name = "teserach-core"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -21,7 +21,7 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-tessera-testkit = { path = "../testkit" }
+teserach-testkit = { path = "../testkit" }
 futures.workspace = true
 tokio.workspace = true
 

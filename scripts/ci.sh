@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 REGISTRY=localhost:5050
 SHA=$(git rev-parse HEAD)
 TAG=${SHA:0:12}
-REPO=gabrielcampeao/tessera
+REPO=gabrielcampeao/teserach
 GH=$(command -v gh || command -v gh.exe)
 
 status() {
@@ -33,13 +33,13 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 scripts/check-config.sh
 helm lint deploy/chart deploy/data
-helm template tessera deploy/chart >/dev/null
-helm template tessera-data deploy/data >/dev/null
+helm template teserach deploy/chart >/dev/null
+helm template teserach-data deploy/data >/dev/null
 
 for bin in api worker; do
   git archive --format=tar HEAD \
-    | docker build --build-arg BIN="$bin" -t "$REGISTRY/tessera-$bin:$TAG" -
-  docker push "$REGISTRY/tessera-$bin:$TAG"
+    | docker build --build-arg BIN="$bin" -t "$REGISTRY/teserach-$bin:$TAG" -
+  docker push "$REGISTRY/teserach-$bin:$TAG"
 done
 
 status success "checks passed, images $TAG pushed"

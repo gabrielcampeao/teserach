@@ -3,9 +3,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Context;
-use tessera_api::AppState;
-use tessera_core::metrics::Metrics;
-use tessera_core::orders::OrderTokens;
+use teserach_api::AppState;
+use teserach_core::metrics::Metrics;
+use teserach_core::orders::OrderTokens;
 use tracing_subscriber::EnvFilter;
 
 fn var(name: &str, default: &str) -> String {
@@ -20,13 +20,13 @@ async fn main() -> anyhow::Result<()> {
         .init();
 
     let database_url = env::var("DATABASE_URL").context("DATABASE_URL is required")?;
-    let pool = tessera_core::db::connect(&database_url, var("DATABASE_POOL_SIZE", "20").parse()?)
+    let pool = teserach_core::db::connect(&database_url, var("DATABASE_POOL_SIZE", "20").parse()?)
         .await
         .context("connecting to PostgreSQL")?;
 
     match env::args().nth(1).as_deref() {
         Some("migrate") => {
-            tessera_core::db::migrate(&pool)
+            teserach_core::db::migrate(&pool)
                 .await
                 .context("running migrations")?;
             tracing::info!("migrations applied");
@@ -34,7 +34,7 @@ async fn main() -> anyhow::Result<()> {
         }
         Some("purge-keys") => {
             let hours: u64 = var("IDEMPOTENCY_RETENTION_HOURS", "24").parse()?;
-            let removed = tessera_core::expiry::purge_idempotency_keys(
+            let removed = teserach_core::expiry::purge_idempotency_keys(
                 &pool,
                 Duration::from_secs(hours * 3600),
             )
@@ -70,7 +70,7 @@ async fn main() -> anyhow::Result<()> {
     let bind = var("BIND_ADDR", "0.0.0.0:8080");
     let listener = tokio::net::TcpListener::bind(&bind).await?;
     tracing::info!(%bind, "api listening");
-    tessera_api::serve(listener, state, shutdown_signal()).await?;
+    teserach_api::serve(listener, state, shutdown_signal()).await?;
     Ok(())
 }
 

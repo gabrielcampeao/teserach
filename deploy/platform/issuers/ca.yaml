@@ -1,31 +1,31 @@
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
 metadata:
-  name: tessera-selfsigned
+  name: teserach-selfsigned
 spec:
   selfSigned: {}
 ---
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
-  name: tessera-root-ca
+  name: teserach-root-ca
   namespace: cert-manager
 spec:
   isCA: true
-  commonName: Tessera Local CA
-  secretName: tessera-root-ca
+  commonName: Teserach Local CA
+  secretName: teserach-root-ca
   duration: 8760h
   privateKey:
     algorithm: ECDSA
     size: 256
   issuerRef:
-    name: tessera-selfsigned
+    name: teserach-selfsigned
     kind: ClusterIssuer
 ---
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
 metadata:
-  name: tessera-ca
+  name: teserach-ca
 spec:
   ca:
-    secretName: tessera-root-ca
+    secretName: teserach-root-ca

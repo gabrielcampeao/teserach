@@ -1,19 +1,19 @@
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
-  name: tessera-redis
+  name: teserach-redis
   labels:
-    app.kubernetes.io/name: tessera-redis
+    app.kubernetes.io/name: teserach-redis
 spec:
-  serviceName: tessera-redis
+  serviceName: teserach-redis
   replicas: 1
   selector:
     matchLabels:
-      app.kubernetes.io/name: tessera-redis
+      app.kubernetes.io/name: teserach-redis
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: tessera-redis
+        app.kubernetes.io/name: teserach-redis
     spec:
       automountServiceAccountToken: false
       securityContext:
@@ -32,7 +32,7 @@ spec:
             - name: REDIS_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: tessera-redis
+                  name: teserach-redis
                   key: password
           ports:
             - name: redis
@@ -71,10 +71,10 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: tessera-redis
+  name: teserach-redis
 spec:
   selector:
-    app.kubernetes.io/name: tessera-redis
+    app.kubernetes.io/name: teserach-redis
   ports:
     - name: redis
       port: 6379
@@ -87,13 +87,13 @@ metadata:
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/name: tessera-redis
+      app.kubernetes.io/name: teserach-redis
   policyTypes: [Ingress]
   ingress:
     - from:
         - podSelector:
             matchLabels:
-              tessera.io/redis-client: "true"
+              teserach.io/redis-client: "true"
       ports:
         - port: 6379
 ---

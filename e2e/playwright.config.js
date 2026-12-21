@@ -7,7 +7,7 @@ export default defineConfig({
   retries: 0,
   reporter: [["list"]],
   use: {
-    baseURL: process.env.TESSERA_URL || "https://tessera.localhost",
+    baseURL: process.env.TESERACH_URL || "https://teserach.localhost",
     ignoreHTTPSErrors: true,
     trace: "retain-on-failure",
   },

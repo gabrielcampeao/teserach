@@ -4,9 +4,9 @@ use std::time::Duration;
 use futures::future::join_all;
 use reqwest::{Client, StatusCode};
 use serde_json::{Value, json};
-use tessera_api::AppState;
-use tessera_core::metrics::Metrics;
-use tessera_testkit::{TestDb, TestRedis};
+use teserach_api::AppState;
+use teserach_core::metrics::Metrics;
+use teserach_testkit::{TestDb, TestRedis};
 use tokio::net::TcpListener;
 
 const ADMIN: &str = "test-admin-token-0123456789abcdef";
@@ -29,13 +29,13 @@ async fn spawn(rate_limit_per_minute: u64) -> TestApp {
         trust_forwarded_for: true,
         instance: "api-test-0".into(),
         admin_token: Some(ADMIN.into()),
-        order_tokens: tessera_testkit::tokens(),
+        order_tokens: teserach_testkit::tokens(),
     };
     let listener = TcpListener::bind("127.0.0.1:0")
         .await
         .expect("port is free");
     let base = format!("http://{}", listener.local_addr().expect("address"));
-    tokio::spawn(tessera_api::serve(listener, state, std::future::pending()));
+    tokio::spawn(teserach_api::serve(listener, state, std::future::pending()));
     TestApp {
         base,
         http: Client::new(),
@@ -277,7 +277,7 @@ async fn health_ready_metrics_and_page() {
         .await
         .expect("text");
     assert!(metrics.contains(
-        "tessera_http_requests_total{method=\"POST\",route=\"/v1/events\",status=\"201\"} 1"
+        "teserach_http_requests_total{method=\"POST\",route=\"/v1/events\",status=\"201\"} 1"
     ));
 
     let page = app
@@ -289,7 +289,7 @@ async fn health_ready_metrics_and_page() {
         .text()
         .await
         .expect("html");
-    assert!(page.contains("<title>Tessera</title>"));
+    assert!(page.contains("<title>Teserach</title>"));
 }
 
 #[tokio::test]

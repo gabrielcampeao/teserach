@@ -1,15 +1,15 @@
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
-  name: tessera
+  name: teserach
   labels:
-    {{- include "tessera.labels" . | nindent 4 }}
+    {{- include "teserach.labels" . | nindent 4 }}
 spec:
   selector:
     matchExpressions:
       - key: app.kubernetes.io/name
         operator: In
-        values: [tessera-api, tessera-worker]
+        values: [teserach-api, teserach-worker]
   endpoints:
     - port: metrics
       interval: 15s
@@ -17,9 +17,9 @@ spec:
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: tessera-dashboard
+  name: teserach-dashboard
   labels:
     grafana_dashboard: "1"
 data:
-  tessera.json: |-
-{{ .Files.Get "dashboards/tessera.json" | indent 4 }}
+  teserach.json: |-
+{{ .Files.Get "dashboards/teserach.json" | indent 4 }}

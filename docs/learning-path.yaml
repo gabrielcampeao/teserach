@@ -1,0 +1,469 @@
+title: Learning path through Teserach
+summary: >
+  A guided route through this repository for engineers who want to learn how a
+  concurrent booking service is built, tested and operated on Kubernetes. Each
+  module points at the code that implements an idea, gives exercises that change
+  or break that code on purpose, and lists the books, papers and articles that
+  explain the idea in depth. Work through the modules in order; later modules
+  assume the earlier ones.
+prerequisites:
+  - Comfortable reading Rust, including async functions and the ? operator
+  - Basic SQL and a working understanding of transactions
+  - Docker installed, and the tools in tools.lock installed with scripts/install-tools.sh
+how_to_use:
+  - Read the module goal and the listed files before touching anything
+  - Run the module checks to see them pass on a clean checkout
+  - Do the exercises on a branch, run the checks again and explain every failure you cause
+  - Read at least one reference per module before moving on
+
+modules:
+  - id: 1
+    name: Domain model and schema invariants
+    goal: >
+      Understand why the database, not the application, enforces the rules that
+      must never break: a seat belongs to one active hold, a hold becomes one
+      order, a seat gets one ticket.
+    files:
+      - migrations/0001_init.sql
+      - crates/core/src/model.rs
+      - crates/core/src/events.rs
+      - crates/core/tests/schema.rs
+    concepts:
+      - Constraints as the last line of defence
+      - Partial unique indexes
+      - Check constraints for state machines
+    checks:
+      - cargo test -p teserach-core --test schema
+    exercises:
+      - Drop the hold_seats_one_active_hold_per_seat index, run the holds tests and explain which test catches it and why.
+      - Write the SQL that would let a seat be sold twice if the tickets.seat_id unique constraint were missing.
+    references:
+      - type: book
+        title: Designing Data-Intensive Applications
+        authors: [Martin Kleppmann]
+        year: 2017
+        url: https://dataintensive.net/
+        read: Chapter 7, Transactions
+      - type: book
+        title: Database Internals
+        authors: [Alex Petrov]
+        year: 2019
+        url: https://www.databass.dev/
+        read: Part I, storage engines and indexes
+
+  - id: 2
+    name: Race conditions and row locking
+    goal: >
+      See how concurrent holds for overlapping seats stay correct, and why
+      locking rows in a fixed order prevents deadlocks.
+    files:
+      - crates/core/src/holds.rs
+      - crates/core/tests/holds.rs
+      - crates/api/tests/http.rs
+    concepts:
+      - Lost updates and write skew
+      - SELECT ... FOR UPDATE and lock ordering
+      - Deadlock detection in PostgreSQL
+      - Isolation levels and what READ COMMITTED does and does not promise
+    checks:
+      - cargo test -p teserach-core --test holds
+      - cargo test -p teserach-api --test http parallel_http_clients_get_one_seat_once
+    exercises:
+      - Remove ORDER BY id from the locking query in holds::create and run the overlapping holds test in a loop until PostgreSQL reports a deadlock.
+      - Replace the lock with a plain SELECT followed by UPDATE and show the double hold the tests then detect.
+      - Explain why the test uses 60 parallel HTTP clients instead of 60 sequential calls.
+    references:
+      - type: paper
+        title: A Critique of ANSI SQL Isolation Levels
+        authors: [Hal Berenson, Phil Bernstein, Jim Gray, Jim Melton, Elizabeth O'Neil, Patrick O'Neil]
+        year: 1995
+        url: https://arxiv.org/abs/cs/0701157
+      - type: paper
+        title: Serializable Snapshot Isolation in PostgreSQL
+        authors: [Dan R. K. Ports, Kevin Grittner]
+        year: 2012
+        url: https://vldb.org/pvldb/vol5/p1850_danrkports_vldb2012.pdf
+      - type: documentation
+        title: PostgreSQL, Explicit Locking
+        url: https://www.postgresql.org/docs/current/explicit-locking.html
+      - type: documentation
+        title: PostgreSQL, Transaction Isolation
+        url: https://www.postgresql.org/docs/current/transaction-iso.html
+      - type: article
+        title: How to do distributed locking
+        authors: [Martin Kleppmann]
+        year: 2016
+        url: https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html
+
+  - id: 3
+    name: Idempotency
+    goal: >
+      Learn how one Idempotency-Key turns retries, double clicks and concurrent
+      duplicates into exactly one order, and why business errors are stored
+      while internal errors are not.
+    files:
+      - crates/core/src/idempotency.rs
+      - crates/core/src/orders.rs
+      - crates/core/tests/orders.rs
+      - e2e/tests/booking.spec.js
+    concepts:
+      - Insert first, then decide, using a unique key as a lock
+      - Savepoints to keep the key row while rolling back the business work
+      - Request fingerprints to reject a reused key with a different body
+      - Deriving secrets instead of storing them
+    checks:
+      - cargo test -p teserach-core --test orders
+    exercises:
+      - Store the response for internal errors too and write the test that shows a transient database failure becoming a permanent one.
+      - Remove the request hash check and show how a client can confirm a different hold with an old key.
+      - Explain why the access token never appears in idempotency_keys.response_body.
+    references:
+      - type: article
+        title: Designing robust and predictable APIs with idempotency
+        authors: [Brandur Leach]
+        year: 2017
+        url: https://stripe.com/blog/idempotency
+      - type: article
+        title: Implementing Stripe like Idempotency Keys in Postgres
+        authors: [Brandur Leach]
+        year: 2017
+        url: https://brandur.org/idempotency-keys
+      - type: specification
+        title: The Idempotency-Key HTTP Header Field
+        publisher: IETF HTTPAPI working group
+        url: https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/
+      - type: specification
+        title: RFC 9110, HTTP Semantics, section on idempotent methods
+        url: https://www.rfc-editor.org/rfc/rfc9110
+      - type: specification
+        title: RFC 2104, HMAC
+        url: https://www.rfc-editor.org/rfc/rfc2104
+
+  - id: 4
+    name: Background work without a leader
+    goal: >
+      Follow how expired holds are released, how events leave the database
+      through a transactional outbox, and how tickets are issued exactly once
+      even when messages are delivered twice.
+    files:
+      - crates/core/src/expiry.rs
+      - crates/core/src/outbox.rs
+      - crates/core/src/tickets.rs
+      - crates/worker/src/main.rs
+      - crates/core/tests/worker_flow.rs
+    concepts:
+      - FOR UPDATE SKIP LOCKED as a work queue
+      - Transactional outbox and at least once delivery
+      - Redis Streams consumer groups, pending entries and XAUTOCLAIM
+      - Deduplication tables for idempotent consumers
+      - Graceful shutdown on SIGTERM
+    checks:
+      - cargo test -p teserach-core --test worker_flow
+    exercises:
+      - Publish to Redis inside the order transaction instead of through the outbox and describe the two failure orders that lose or invent an event.
+      - Kill a consumer between issuing tickets and XACK, then show how XAUTOCLAIM and processed_messages keep the result correct.
+      - Run three sweepers at once against the same database and prove that no hold is expired twice.
+    references:
+      - type: paper
+        title: Life beyond Distributed Transactions, an Apostate's Opinion
+        authors: [Pat Helland]
+        year: 2007
+        url: https://www.cidrdb.org/cidr2007/papers/cidr07p15.pdf
+      - type: paper
+        title: Sagas
+        authors: [Hector Garcia-Molina, Kenneth Salem]
+        year: 1987
+        url: https://www.cs.cornell.edu/andru/cs711/2002fa/reading/sagas.pdf
+      - type: paper
+        title: Time, Clocks, and the Ordering of Events in a Distributed System
+        authors: [Leslie Lamport]
+        year: 1978
+        url: https://lamport.azurewebsites.net/pubs/time-clocks.pdf
+      - type: article
+        title: Pattern, Transactional outbox
+        authors: [Chris Richardson]
+        url: https://microservices.io/patterns/data/transactional-outbox.html
+      - type: documentation
+        title: Redis Streams
+        url: https://redis.io/docs/latest/develop/data-types/streams/
+      - type: documentation
+        title: PostgreSQL, SELECT, the locking clause and SKIP LOCKED
+        url: https://www.postgresql.org/docs/current/sql-select.html
+      - type: documentation
+        title: Tokio, graceful shutdown
+        url: https://tokio.rs/tokio/topics/shutdown
+
+  - id: 5
+    name: HTTP API, security and observability
+    goal: >
+      See how the API maps domain errors to stable JSON, protects admin and
+      purchaser data, limits abusive clients and exposes metrics without a
+      metrics library.
+    files:
+      - crates/core/src/error.rs
+      - crates/api/src/routes.rs
+      - crates/api/src/rate_limit.rs
+      - crates/core/src/metrics.rs
+      - crates/api/tests/http.rs
+    concepts:
+      - Broken object level authorization and how capability tokens prevent it
+      - Trusting X-Forwarded-For only from the proxy appended entry
+      - Fixed window rate limiting and its boundary effects
+      - Prometheus counters and cumulative histograms
+    checks:
+      - cargo test -p teserach-api --test http
+    exercises:
+      - Switch the rate limiter back to the leftmost X-Forwarded-For entry and make spoofed_forwarded_prefixes_do_not_reset_the_limit fail.
+      - Replace the fixed window with a sliding window log in Redis and compare the request pattern each one admits at a minute boundary.
+      - Add a latency histogram for database calls and plot its p99 in the Grafana dashboard.
+    references:
+      - type: standard
+        title: OWASP API Security Top 10, 2023 edition
+        url: https://owasp.org/API-Security/editions/2023/en/0x11-t10/
+      - type: documentation
+        title: Prometheus, Histograms and summaries
+        url: https://prometheus.io/docs/practices/histograms/
+      - type: paper
+        title: The Tail at Scale
+        authors: [Jeffrey Dean, Luiz André Barroso]
+        year: 2013
+        url: https://research.google/pubs/the-tail-at-scale/
+      - type: book
+        title: Zero To Production in Rust
+        authors: [Luca Palmieri]
+        year: 2022
+        url: https://www.zero2prod.com/
+      - type: book
+        title: Rust for Rustaceans
+        authors: [Jon Gjengset]
+        year: 2021
+        url: https://rust-for-rustaceans.com/
+      - type: book
+        title: Asynchronous Programming in Rust
+        url: https://rust-lang.github.io/async-book/
+
+  - id: 6
+    name: Containers and the local cluster
+    goal: >
+      Build small, non root images and run them on a three node k3s cluster
+      created by k3d, with a private registry and loopback only listeners.
+    files:
+      - Dockerfile
+      - cluster/k3d.yaml
+      - scripts/cluster-up.sh
+      - scripts/install-tools.sh
+      - tools.lock
+      - docs/bugs/0001-ingress-ports-on-all-interfaces.md
+    concepts:
+      - Multi stage builds and distroless runtime images
+      - Pinning tools by version and checksum
+      - How k3d maps a registry and ports into a k3s cluster
+    checks:
+      - scripts/check-config.sh
+      - scripts/cluster-up.sh
+    exercises:
+      - Change one port in cluster/k3d.yaml back to 80:80 and watch check-config.sh fail with bug 0001.
+      - Compare the size of the distroless image with a debian slim runtime image and list what the extra megabytes contain.
+    references:
+      - type: book
+        title: Container Security, second edition
+        authors: [Liz Rice]
+        url: https://containersecurity.tech/
+      - type: documentation
+        title: k3s
+        url: https://k3s.io/
+      - type: documentation
+        title: k3d
+        url: https://k3d.io/
+
+  - id: 7
+    name: Kubernetes workloads, load balancing and jobs
+    goal: >
+      Understand how the chart spreads replicas across nodes, keeps capacity
+      during rollouts and disruptions, scales on load, and runs one off and
+      scheduled jobs safely.
+    files:
+      - deploy/chart/templates/api.yaml
+      - deploy/chart/templates/worker.yaml
+      - deploy/chart/templates/jobs.yaml
+      - deploy/chart/templates/network.yaml
+      - deploy/data/templates/postgres.yaml
+      - deploy/data/templates/redis.yaml
+    concepts:
+      - Topology spread constraints and pod anti affinity
+      - Services, kube proxy and Traefik as layers of load balancing
+      - Readiness probes, preStop delays and zero downtime rolling updates
+      - PodDisruptionBudgets and the HorizontalPodAutoscaler
+      - Argo CD PreSync hooks with backoffLimit and activeDeadlineSeconds
+      - CronJob concurrencyPolicy Forbid and startingDeadlineSeconds
+      - Default deny NetworkPolicies
+    checks:
+      - helm lint deploy/chart deploy/data
+      - kubectl -n teserach get pods -o wide
+    exercises:
+      - Set maxUnavailable to 1 and replicas to 2, run the k6 scenario during a rollout and count the failed requests.
+      - Remove the preStop sleep and explain the connection resets you see in the k6 output.
+      - Run two migration jobs at the same time and explain why the advisory lock keeps the schema consistent.
+      - Drain one node with kubectl drain and confirm that the PDB keeps at least one API pod serving.
+    references:
+      - type: book
+        title: Kubernetes Patterns, second edition
+        authors: [Bilgin Ibryam, Roland Huß]
+        year: 2023
+        url: https://k8spatterns.com/
+      - type: documentation
+        title: Pod Topology Spread Constraints
+        url: https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/
+      - type: documentation
+        title: Specifying a Disruption Budget for your Application
+        url: https://kubernetes.io/docs/tasks/run-application/configure-pdb/
+      - type: documentation
+        title: Horizontal Pod Autoscaling
+        url: https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/
+      - type: documentation
+        title: CronJob
+        url: https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/
+      - type: documentation
+        title: Network Policies
+        url: https://kubernetes.io/docs/concepts/services-networking/network-policies/
+      - type: documentation
+        title: Pod Lifecycle, termination of pods
+        url: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/
+      - type: documentation
+        title: CloudNativePG
+        url: https://cloudnative-pg.io/documentation/current/
+      - type: paper
+        title: Large scale cluster management at Google with Borg
+        authors: [Abhishek Verma, Luis Pedrosa, Madhukar Korupolu, David Oppenheimer, Eric Tune, John Wilkes]
+        year: 2015
+        url: https://research.google/pubs/large-scale-cluster-management-at-google-with-borg/
+      - type: paper
+        title: Borg, Omega, and Kubernetes
+        authors: [Brendan Burns, Brian Grant, David Oppenheimer, Eric Brewer, John Wilkes]
+        year: 2016
+        url: https://research.google/pubs/borg-omega-and-kubernetes/
+      - type: tutorial
+        title: Kubernetes The Hard Way
+        authors: [Kelsey Hightower]
+        url: https://github.com/kelseyhightower/kubernetes-the-hard-way
+
+  - id: 8
+    name: GitOps and automatic delivery
+    goal: >
+      Trace a commit from scripts/ci.sh to a running pod: checks, image build,
+      push, Image Updater, Argo CD sync, migration hook and rolling update.
+    files:
+      - scripts/ci.sh
+      - scripts/bootstrap.sh
+      - deploy/argocd/root.yaml
+      - deploy/argocd/apps
+      - deploy/platform/policies/images.yaml
+    concepts:
+      - Declarative, versioned, pulled and continuously reconciled state
+      - App of apps and sync waves
+      - Admission control as a policy gate
+      - Supply chain trust for images
+    checks:
+      - scripts/ci.sh
+      - argocd app list
+    exercises:
+      - Push a commit that breaks clippy and confirm that no image is built and the cluster does not change.
+      - Delete the teserach Deployment by hand and time how long Argo CD takes to restore it.
+      - Try to run an image from Docker Hub in the teserach namespace and read the Kyverno rejection.
+    references:
+      - type: specification
+        title: OpenGitOps principles
+        url: https://opengitops.dev/
+      - type: documentation
+        title: Argo CD, Sync Phases and Waves
+        url: https://argo-cd.readthedocs.io/en/stable/user-guide/sync-waves/
+      - type: documentation
+        title: Argo CD, Resource Hooks
+        url: https://argo-cd.readthedocs.io/en/stable/user-guide/resource_hooks/
+      - type: documentation
+        title: Sigstore, Signing containers with cosign
+        url: https://docs.sigstore.dev/cosign/signing/signing_with_containers/
+      - type: documentation
+        title: Kyverno, Verify Images rules
+        url: https://kyverno.io/docs/policy-types/cluster-policy/verify-images/
+
+  - id: 9
+    name: Testing that proves behaviour
+    goal: >
+      Learn to write tests that exercise real components instead of mocks, that
+      reproduce races on purpose, and that turn every bug into a permanent guard.
+    files:
+      - crates/testkit/src/lib.rs
+      - e2e/tests/booking.spec.js
+      - load/booking.js
+      - load/check-sales.sql
+      - docs/bugs
+    concepts:
+      - Real databases in tests with reusable containers and a database per test
+      - Browser tests that race two users against each other
+      - Load tests with thresholds as pass or fail criteria
+      - Flaky tests as bugs, and the bug ledger as institutional memory
+    checks:
+      - cargo test --workspace
+      - npx playwright test
+      - k6 run load/booking.js
+    exercises:
+      - Make one Playwright test depend on the order of another and watch it fail with fullyParallel enabled.
+      - Lower the k6 p95 threshold until it fails, then find which route dominates the tail in Grafana.
+      - Pick any exercise above that broke the system, write its bug ledger entry and add the regression check.
+    references:
+      - type: paper
+        title: Simple Testing Can Prevent Most Critical Failures
+        authors: [Ding Yuan, Yu Luo, Xin Zhuang, Guilherme Renna Rodrigues, Xu Zhao, Yongle Zhang, Pranay U. Jain, Michael Stumm]
+        year: 2014
+        url: https://www.usenix.org/conference/osdi14/technical-sessions/presentation/yuan
+      - type: article
+        title: Jepsen analyses
+        authors: [Kyle Kingsbury]
+        url: https://jepsen.io/analyses
+      - type: article
+        title: Flaky Tests at Google and How We Mitigate Them
+        authors: [John Micco]
+        year: 2016
+        url: https://testing.googleblog.com/2016/05/flaky-tests-at-google-and-how-we.html
+      - type: documentation
+        title: Playwright, Best Practices
+        url: https://playwright.dev/docs/best-practices
+      - type: documentation
+        title: k6, Thresholds
+        url: https://grafana.com/docs/k6/latest/using-k6/thresholds/
+
+  - id: 10
+    name: Operating the service
+    goal: >
+      Read the system the way an on call engineer does: dashboards, failure
+      modes, capacity and the cost of each safety mechanism.
+    files:
+      - deploy/chart/dashboards/teserach.json
+      - deploy/chart/templates/monitoring.yaml
+      - docs/bugs/README.md
+    concepts:
+      - Service level indicators and objectives
+      - Stability patterns such as timeouts, bulkheads and fail open decisions
+      - Postmortems without blame
+    checks:
+      - kubectl -n monitoring port-forward svc/monitoring-grafana 3000:80
+    exercises:
+      - Define an availability SLO for POST /v1/orders and write the PromQL for its error budget burn rate.
+      - Stop Redis during a k6 run and describe which features degrade, which keep working and why the rate limiter fails open.
+    references:
+      - type: book
+        title: Site Reliability Engineering
+        authors: [Betsy Beyer, Chris Jones, Jennifer Petoff, Niall Richard Murphy]
+        year: 2016
+        url: https://sre.google/sre-book/table-of-contents/
+      - type: book
+        title: The Site Reliability Workbook
+        authors: [Betsy Beyer, Niall Richard Murphy, David K. Rensin, Kent Kawahara, Stephen Thorne]
+        year: 2018
+        url: https://sre.google/workbook/table-of-contents/
+      - type: book
+        title: Release It!, second edition
+        authors: [Michael T. Nygard]
+        year: 2018
+        url: https://pragprog.com/titles/mnee2/release-it-second-edition/

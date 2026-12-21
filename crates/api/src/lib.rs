@@ -10,8 +10,8 @@ use std::time::Duration;
 use axum::Router;
 use redis::aio::ConnectionManager;
 use sqlx::PgPool;
-use tessera_core::metrics::Metrics;
-use tessera_core::orders::OrderTokens;
+use teserach_core::metrics::Metrics;
+use teserach_core::orders::OrderTokens;
 
 #[derive(Clone)]
 pub struct AppState {

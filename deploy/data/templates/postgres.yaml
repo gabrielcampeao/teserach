@@ -1,7 +1,7 @@
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
-  name: tessera-db
+  name: teserach-db
 spec:
   instances: {{ .Values.postgres.instances }}
   imageName: {{ .Values.postgres.image }}
@@ -10,8 +10,8 @@ spec:
     size: {{ .Values.postgres.storage }}
   bootstrap:
     initdb:
-      database: tessera
-      owner: tessera
+      database: teserach
+      owner: teserach
   postgresql:
     parameters:
       max_connections: "200"
@@ -32,19 +32,19 @@ metadata:
 spec:
   podSelector:
     matchLabels:
-      cnpg.io/cluster: tessera-db
+      cnpg.io/cluster: teserach-db
   policyTypes: [Ingress]
   ingress:
     - from:
         - podSelector:
             matchLabels:
-              tessera.io/database-client: "true"
+              teserach.io/database-client: "true"
       ports:
         - port: 5432
     - from:
         - podSelector:
             matchLabels:
-              cnpg.io/cluster: tessera-db
+              cnpg.io/cluster: teserach-db
       ports:
         - port: 5432
         - port: 8000

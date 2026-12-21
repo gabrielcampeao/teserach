@@ -4,12 +4,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 ARGOCD_CHART_VERSION=10.20.12
-REPO=gabrielcampeao/tessera
-KEY_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/tessera"
+REPO=gabrielcampeao/teserach
+KEY_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/teserach"
 KEY="$KEY_DIR/argocd_deploy_key"
 GH=$(command -v gh || command -v gh.exe)
 
-kubectl config use-context k3d-tessera >/dev/null
+kubectl config use-context k3d-teserach >/dev/null
 
 random_secret() {
   head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 32
@@ -28,7 +28,7 @@ ensure_secret() {
 if [ ! -f "$KEY" ]; then
   mkdir -p "$KEY_DIR"
   chmod 700 "$KEY_DIR"
-  ssh-keygen -t ed25519 -N "" -C "argocd@tessera" -f "$KEY" >/dev/null
+  ssh-keygen -t ed25519 -N "" -C "argocd@teserach" -f "$KEY" >/dev/null
   public_key="$KEY.pub"
   case "$GH" in
     *.exe) cp "$KEY.pub" ./argocd_deploy_key.pub && public_key=argocd_deploy_key.pub ;;
@@ -46,7 +46,7 @@ helm upgrade --install argocd argo/argo-cd \
   --values deploy/bootstrap/argocd-values.yaml \
   --wait --timeout 10m
 
-kubectl -n argocd create secret generic tessera-repo \
+kubectl -n argocd create secret generic teserach-repo \
   --from-literal=type=git \
   --from-literal=url="git@github.com:$REPO.git" \
   --from-file=sshPrivateKey="$KEY" \
@@ -54,8 +54,8 @@ kubectl -n argocd create secret generic tessera-repo \
   | kubectl label --local -f - argocd.argoproj.io/secret-type=repository -o yaml \
   | kubectl apply -f - >/dev/null
 
-ensure_secret tessera tessera-redis --from-literal=password="$(random_secret)"
-ensure_secret tessera tessera-admin \
+ensure_secret teserach teserach-redis --from-literal=password="$(random_secret)"
+ensure_secret teserach teserach-admin \
   --from-literal=token="$(random_secret)" \
   --from-literal=order-token-secret="$(random_secret)$(random_secret)"
 ensure_secret monitoring grafana-admin --from-literal=user=admin --from-literal=password="$(random_secret)"

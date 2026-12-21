@@ -8,9 +8,9 @@ use axum::extract::State;
 use axum::routing::get;
 use redis::aio::ConnectionManager;
 use sqlx::PgPool;
-use tessera_core::metrics::Metrics;
-use tessera_core::outbox::{self, ORDERS_STREAM};
-use tessera_core::{expiry, tickets};
+use teserach_core::metrics::Metrics;
+use teserach_core::outbox::{self, ORDERS_STREAM};
+use teserach_core::{expiry, tickets};
 use tokio::sync::watch;
 use tracing_subscriber::EnvFilter;
 
@@ -37,7 +37,7 @@ async fn main() -> anyhow::Result<()> {
 
     let database_url = env::var("DATABASE_URL").context("DATABASE_URL is required")?;
     let redis_url = env::var("REDIS_URL").context("REDIS_URL is required")?;
-    let pool = tessera_core::db::connect(&database_url, 10).await?;
+    let pool = teserach_core::db::connect(&database_url, 10).await?;
     let redis = ConnectionManager::new(redis::Client::open(redis_url)?).await?;
     let worker = Worker {
         pool,
@@ -92,7 +92,7 @@ async fn sweeper(w: Worker, mut stop: watch::Receiver<bool>) {
         match expiry::sweep_once(&w.pool, 500).await {
             Ok(0) => {}
             Ok(n) => {
-                w.metrics.add("tessera_holds_expired_total", &[], n);
+                w.metrics.add("teserach_holds_expired_total", &[], n);
                 tracing::info!(expired = n, "holds expired");
                 continue;
             }
@@ -109,7 +109,7 @@ async fn publisher(mut w: Worker, mut stop: watch::Receiver<bool>) {
         match outbox::publish_once(&w.pool, &mut w.redis, ORDERS_STREAM, 200).await {
             Ok(0) => {}
             Ok(n) => {
-                w.metrics.add("tessera_outbox_published_total", &[], n);
+                w.metrics.add("teserach_outbox_published_total", &[], n);
                 continue;
             }
             Err(err) => tracing::error!(error = %err, "publish failed"),
@@ -155,7 +155,7 @@ async fn consumer(mut w: Worker, mut stop: watch::Receiver<bool>) {
                 Ok(first) => {
                     let result = if first { "issued" } else { "duplicate" };
                     w.metrics
-                        .inc("tessera_ticket_messages_total", &[("result", result)]);
+                        .inc("teserach_ticket_messages_total", &[("result", result)]);
                     if let Err(err) =
                         outbox::ack(&mut w.redis, ORDERS_STREAM, GROUP, &message.entry_id).await
                     {

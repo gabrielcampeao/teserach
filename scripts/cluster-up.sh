@@ -3,12 +3,12 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-if k3d cluster list tessera >/dev/null 2>&1; then
-  k3d cluster start tessera
+if k3d cluster list teserach >/dev/null 2>&1; then
+  k3d cluster start teserach
 else
   k3d cluster create --config "$root/cluster/k3d.yaml"
 fi
 
-kubectl config use-context k3d-tessera >/dev/null
+kubectl config use-context k3d-teserach >/dev/null
 kubectl wait --for=condition=Ready nodes --all --timeout=180s
 kubectl get nodes -o wide

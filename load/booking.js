@@ -3,7 +3,7 @@ import { check } from "k6";
 import { Counter } from "k6/metrics";
 import exec from "k6/execution";
 
-const BASE = __ENV.TESSERA_URL || "https://tessera.localhost";
+const BASE = __ENV.TESERACH_URL || "https://teserach.localhost";
 const ROWS = 20;
 const SEATS_PER_ROW = 40;
 const JSON_HEADERS = { "content-type": "application/json" };
@@ -43,7 +43,7 @@ export function setup() {
       rows: ROWS,
       seats_per_row: SEATS_PER_ROW,
     }),
-    { headers: { ...JSON_HEADERS, authorization: `Bearer ${__ENV.TESSERA_ADMIN_TOKEN}` } },
+    { headers: { ...JSON_HEADERS, authorization: `Bearer ${__ENV.TESERACH_ADMIN_TOKEN}` } },
   );
   const event = response.json();
   const seats = http.get(`${BASE}/v1/events/${event.id}/seats`).json();

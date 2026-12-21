@@ -9,7 +9,7 @@
 
 ## Root cause
 
-The test containers are reused between runs to keep the suite fast, so Redis keeps its keys. The limiter counts requests under `tessera:rate:<client ip>:<minute>`, and the test always used `203.0.113.7`. A second run inside the same minute started with the counter left by the first run. A smaller, related flaw: four requests against a limit of three can straddle a minute boundary, and then no request is rejected at all.
+The test containers are reused between runs to keep the suite fast, so Redis keeps its keys. The limiter counts requests under `teserach:rate:<client ip>:<minute>`, and the test always used `203.0.113.7`. A second run inside the same minute started with the counter left by the first run. A smaller, related flaw: four requests against a limit of three can straddle a minute boundary, and then no request is rejected at all.
 
 ## Fix
 

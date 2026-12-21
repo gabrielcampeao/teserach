@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 use crate::AppError;
 
-pub const ORDERS_STREAM: &str = "tessera.orders";
+pub const ORDERS_STREAM: &str = "teserach.orders";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct OrderConfirmed {

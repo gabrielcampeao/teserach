@@ -6,8 +6,8 @@ WORKDIR /src
 COPY . .
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
-    cargo build --release --locked -p tessera-${BIN} \
-    && install -D target/release/tessera-${BIN} /out/app
+    cargo build --release --locked -p teserach-${BIN} \
+    && install -D target/release/teserach-${BIN} /out/app
 
 FROM gcr.io/distroless/cc-debian13:nonroot
 COPY --from=build /out/app /app

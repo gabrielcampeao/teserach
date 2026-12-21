@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" width="960" height="600" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13">
+  <title>Teserach architecture</title>
+  <desc>Requests enter through Traefik, reach API replicas spread over three k3s nodes, and the worker moves events from PostgreSQL to Redis Streams. Delivery runs from local CI to the registry, Argo CD Image Updater and Argo CD.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#3f3f46"/>
+    </marker>
+  </defs>
+  <rect width="960" height="600" fill="#fafafa"/>
+
+  <g stroke="#a1a1aa" stroke-dasharray="4 4" fill="none">
+    <rect x="200" y="40" width="740" height="410" rx="10"/>
+  </g>
+  <text x="216" y="62" fill="#52525b" font-size="12" letter-spacing="1">K3S CLUSTER, ONE SERVER AND TWO AGENTS</text>
+
+  <g fill="#ffffff" stroke="#3f3f46" stroke-width="1.2">
+    <rect x="24" y="190" width="140" height="64" rx="8"/>
+    <rect x="236" y="190" width="140" height="64" rx="8"/>
+    <rect x="430" y="90" width="170" height="64" rx="8"/>
+    <rect x="430" y="190" width="170" height="64" rx="8"/>
+    <rect x="430" y="290" width="170" height="64" rx="8"/>
+    <rect x="680" y="90" width="230" height="64" rx="8"/>
+    <rect x="680" y="290" width="230" height="64" rx="8"/>
+    <rect x="430" y="380" width="170" height="52" rx="8"/>
+    <rect x="680" y="380" width="230" height="52" rx="8"/>
+  </g>
+
+  <g fill="#18181b" font-weight="600">
+    <text x="94" y="218" text-anchor="middle">Browser or client</text>
+    <text x="306" y="218" text-anchor="middle">Traefik ingress</text>
+    <text x="515" y="118" text-anchor="middle">API replica, node 1</text>
+    <text x="515" y="218" text-anchor="middle">API replica, node 2</text>
+    <text x="515" y="318" text-anchor="middle">Worker replicas</text>
+    <text x="795" y="118" text-anchor="middle">PostgreSQL, CloudNativePG</text>
+    <text x="795" y="318" text-anchor="middle">Redis</text>
+    <text x="515" y="404" text-anchor="middle">Migration Job</text>
+    <text x="795" y="404" text-anchor="middle">Purge CronJob</text>
+  </g>
+  <g fill="#52525b" font-size="11.5">
+    <text x="94" y="238" text-anchor="middle">https://teserach.localhost</text>
+    <text x="306" y="238" text-anchor="middle">TLS from cert-manager</text>
+    <text x="515" y="138" text-anchor="middle">holds, orders, X-Served-By</text>
+    <text x="515" y="238" text-anchor="middle">HPA scales 2 to 6</text>
+    <text x="515" y="338" text-anchor="middle">sweeper, outbox, tickets</text>
+    <text x="795" y="138" text-anchor="middle">primary and replica, row locks</text>
+    <text x="795" y="338" text-anchor="middle">rate limits and order stream</text>
+    <text x="515" y="422" text-anchor="middle">PreSync hook, advisory lock</text>
+    <text x="795" y="422" text-anchor="middle">concurrencyPolicy Forbid</text>
+  </g>
+
+  <g stroke="#3f3f46" stroke-width="1.3" fill="none" marker-end="url(#arrow)">
+    <path d="M164 222 H230"/>
+    <path d="M376 210 C400 180 405 130 424 124"/>
+    <path d="M376 222 H424"/>
+    <path d="M600 122 H674"/>
+    <path d="M600 214 C640 200 650 150 680 140"/>
+    <path d="M600 232 C640 260 650 300 674 312"/>
+    <path d="M600 310 C640 260 650 170 690 156"/>
+    <path d="M600 330 H674"/>
+    <path d="M600 406 C640 380 660 200 700 156"/>
+    <path d="M910 406 H926 V122 H916"/>
+  </g>
+
+  <g stroke="#a1a1aa" stroke-dasharray="4 4" fill="none">
+    <rect x="200" y="476" width="740" height="104" rx="10"/>
+  </g>
+  <text x="216" y="498" fill="#52525b" font-size="12" letter-spacing="1">DELIVERY</text>
+  <g fill="#ffffff" stroke="#3f3f46" stroke-width="1.2">
+    <rect x="24" y="512" width="140" height="52" rx="8"/>
+    <rect x="236" y="512" width="150" height="52" rx="8"/>
+    <rect x="430" y="512" width="170" height="52" rx="8"/>
+    <rect x="644" y="512" width="120" height="52" rx="8"/>
+    <rect x="790" y="512" width="130" height="52" rx="8"/>
+  </g>
+  <g fill="#18181b" font-weight="600" text-anchor="middle">
+    <text x="94" y="536">git push</text>
+    <text x="311" y="536">scripts/ci.sh</text>
+    <text x="515" y="536">Local registry</text>
+    <text x="704" y="536">Image Updater</text>
+    <text x="855" y="536">Argo CD</text>
+  </g>
+  <g fill="#52525b" font-size="11.5" text-anchor="middle">
+    <text x="94" y="554">main on GitHub</text>
+    <text x="311" y="554">tests, then build and push</text>
+    <text x="515" y="554">image tagged with commit</text>
+    <text x="704" y="554">newest build</text>
+    <text x="855" y="554">sync and roll out</text>
+  </g>
+  <g stroke="#3f3f46" stroke-width="1.3" fill="none" marker-end="url(#arrow)">
+    <path d="M164 538 H230"/>
+    <path d="M386 538 H424"/>
+    <path d="M600 538 H638"/>
+    <path d="M764 538 H784"/>
+    <path d="M855 512 V460"/>
+  </g>
+</svg>

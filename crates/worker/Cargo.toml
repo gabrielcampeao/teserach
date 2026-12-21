@@ -1,5 +1,5 @@
 [package]
-name = "tessera-worker"
+name = "teserach-worker"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,7 +11,7 @@ anyhow.workspace = true
 axum.workspace = true
 redis.workspace = true
 sqlx.workspace = true
-tessera-core = { path = "../core" }
+teserach-core = { path = "../core" }
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true

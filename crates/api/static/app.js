@@ -111,7 +111,7 @@ async function holdSeats() {
 }
 
 function orderKey(holdId) {
-  const name = `tessera-order-key-${holdId}`;
+  const name = `teserach-order-key-${holdId}`;
   let key = sessionStorage.getItem(name);
   if (!key) {
     key = crypto.randomUUID();

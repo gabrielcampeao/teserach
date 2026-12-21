@@ -2,8 +2,8 @@ use chrono::{Duration as ChronoDuration, Utc};
 use redis::aio::ConnectionManager;
 use sqlx::PgPool;
 use std::time::Duration;
-use tessera_core::events::{self, NewEvent};
-use tessera_core::model::{Event, Seat};
+use teserach_core::events::{self, NewEvent};
+use teserach_core::model::{Event, Seat};
 
 use testcontainers::core::Mount;
 use testcontainers::runners::AsyncRunner;
@@ -23,7 +23,7 @@ async fn postgres_port() -> u16 {
                 .with_tag("18-alpine")
                 .with_cmd(["postgres", "-c", "fsync=off", "-c", "max_connections=500"])
                 .with_mount(Mount::tmpfs_mount("/var/lib/postgresql"))
-                .with_container_name("tessera-test-postgres")
+                .with_container_name("teserach-test-postgres")
                 .with_reuse(ReuseDirective::Always)
                 .with_startup_timeout(Duration::from_secs(180))
                 .start()
@@ -43,7 +43,7 @@ async fn postgres_port() -> u16 {
 async fn admin_pool(port: u16) -> PgPool {
     let url = format!("postgres://postgres:postgres@127.0.0.1:{port}/postgres");
     for _ in 0..60 {
-        if let Ok(pool) = tessera_core::db::connect(&url, 4).await {
+        if let Ok(pool) = teserach_core::db::connect(&url, 4).await {
             return pool;
         }
         tokio::time::sleep(Duration::from_millis(500)).await;
@@ -77,7 +77,7 @@ pub struct TestDb {
 impl TestDb {
     pub async fn start() -> TestDb {
         let db = TestDb::empty().await;
-        tessera_core::db::migrate(&db.pool)
+        teserach_core::db::migrate(&db.pool)
             .await
             .expect("migrations run");
         db
@@ -93,7 +93,7 @@ impl TestDb {
             .expect("test database is created");
         admin.close().await;
         let url = format!("postgres://postgres:postgres@127.0.0.1:{port}/{name}");
-        let pool = tessera_core::db::connect(&url, 60)
+        let pool = teserach_core::db::connect(&url, 60)
             .await
             .expect("pool connects");
         TestDb { pool, url }
@@ -112,7 +112,7 @@ impl TestRedis {
             .get_or_init(|| async {
                 let container = Redis::default()
                     .with_tag("8-alpine")
-                    .with_container_name("tessera-test-redis")
+                    .with_container_name("teserach-test-redis")
                     .with_reuse(ReuseDirective::Always)
                     .with_startup_timeout(Duration::from_secs(120))
                     .start()
@@ -170,7 +170,7 @@ pub async fn count(pool: &PgPool, sql: &'static str) -> i64 {
         .expect("count query runs")
 }
 
-pub fn tokens() -> tessera_core::orders::OrderTokens {
-    tessera_core::orders::OrderTokens::new(b"tessera test order token secret 0123456789")
+pub fn tokens() -> teserach_core::orders::OrderTokens {
+    teserach_core::orders::OrderTokens::new(b"teserach test order token secret 0123456789")
         .expect("test secret is long enough")
 }

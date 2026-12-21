@@ -1,7 +1,7 @@
 use axum::Json;
 use axum::extract::{FromRequest, Request};
 use serde::de::DeserializeOwned;
-use tessera_core::AppError;
+use teserach_core::AppError;
 
 pub struct JsonBody<T>(pub T);
 
