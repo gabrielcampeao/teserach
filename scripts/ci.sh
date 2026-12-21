@@ -42,5 +42,7 @@ for bin in api worker; do
   docker push "$REGISTRY/teserach-$bin:$TAG"
 done
 
+scripts/git-mirror.sh publish "$SHA"
+
 status success "checks passed, images $TAG pushed"
 echo "images tagged $TAG, Argo CD Image Updater rolls them out"

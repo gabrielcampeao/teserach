@@ -8,7 +8,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: git@github.com:gabrielcampeao/teserach.git
+    repoURL: git://teserach-git/teserach.git
     targetRevision: main
     path: deploy/platform
     directory:

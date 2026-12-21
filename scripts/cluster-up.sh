@@ -9,6 +9,7 @@ else
   k3d cluster create --config "$root/cluster/k3d.yaml"
 fi
 
+"$root/scripts/git-mirror.sh" start
 kubectl config use-context k3d-teserach >/dev/null
 kubectl wait --for=condition=Ready nodes --all --timeout=180s
 kubectl get nodes -o wide
