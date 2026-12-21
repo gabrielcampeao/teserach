@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+if k3d cluster list tessera >/dev/null 2>&1; then
+  k3d cluster start tessera
+else
+  k3d cluster create --config "$root/cluster/k3d.yaml"
+fi
+
+kubectl config use-context k3d-tessera >/dev/null
+kubectl wait --for=condition=Ready nodes --all --timeout=180s
+kubectl get nodes -o wide

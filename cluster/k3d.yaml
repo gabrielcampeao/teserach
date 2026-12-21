@@ -1,0 +1,29 @@
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: tessera
+servers: 1
+agents: 2
+image: rancher/k3s:v1.37.4-k3s1
+kubeAPI:
+  hostIP: 127.0.0.1
+  hostPort: "6445"
+ports:
+  - port: 80:80
+    nodeFilters:
+      - loadbalancer
+  - port: 443:443
+    nodeFilters:
+      - loadbalancer
+registries:
+  create:
+    name: tessera-registry
+    host: 127.0.0.1
+    hostPort: "5050"
+options:
+  k3d:
+    wait: true
+    timeout: 180s
+  kubeconfig:
+    updateDefaultKubeconfig: true
+    switchCurrentContext: true
