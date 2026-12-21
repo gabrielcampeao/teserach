@@ -4,3 +4,4 @@ helm 4.3.3 https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz 6cdf79e68da335e67f
 kubeseal 0.41.2 https://github.com/bitnami-labs/sealed-secrets/releases/download/v0.41.2/kubeseal-0.41.2-linux-amd64.tar.gz 666b5db6788ad1dedb56e2d97064e1cc3779aa77bbd6f4b56b62beeb1941ed79 kubeseal
 k6 2.4.0 https://github.com/grafana/k6/releases/download/v2.4.0/k6-v2.4.0-linux-amd64.tar.gz 5a5ecf23529ccf93135bc7e5b0c1cd5126ecf5f2672e22eed1556a0ab74abb87 k6-v2.4.0-linux-amd64/k6
 argocd 3.6.7 https://github.com/argoproj/argo-cd/releases/download/v3.6.7/argocd-linux-amd64 ba0626c66c1edb9f2e0b19ed3bae641c9994c915abb586e3ff226a58bd19034b bin
+cosign 3.1.7 https://github.com/sigstore/cosign/releases/download/v3.1.7/cosign-linux-amd64 51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe bin
