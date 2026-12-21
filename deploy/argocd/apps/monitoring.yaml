@@ -28,7 +28,12 @@ spec:
         grafana:
           resources:
             requests: { cpu: 50m, memory: 128Mi }
-            limits: { cpu: 1500m, memory: 384Mi }
+            limits: { cpu: 1500m, memory: 768Mi }
+          readinessProbe:
+            timeoutSeconds: 5
+            httpGet:
+              path: /api/health
+              port: 3000
           livenessProbe:
             initialDelaySeconds: 300
             timeoutSeconds: 30

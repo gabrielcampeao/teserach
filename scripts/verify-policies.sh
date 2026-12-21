@@ -55,7 +55,7 @@ expect() {
 
 expect admitted "a compliant pod" "" < <(pod "$IMAGE" true "$LIMITS")
 expect denied "an image outside the allowlist" "commit tagged images" < <(pod "nginx:1.29" true "$LIMITS")
-expect denied "a latest tag" "commit tagged images" < <(pod "teserach-registry:5000/teserach-api:latest" true "$LIMITS")
+expect denied "a latest tag" "commit tagged images" < <(pod "redis:latest" true "$LIMITS")
 expect denied "a root container" "non root" < <(pod "$IMAGE" false "$LIMITS")
 expect denied "a container without limits" "memory limits" < <(pod "$IMAGE" true "{}")
 expect denied "an unsigned image" "must be signed" < <(pod "teserach-registry:5000/$UNSIGNED" true "$LIMITS")
