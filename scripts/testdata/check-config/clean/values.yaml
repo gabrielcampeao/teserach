@@ -1,0 +1,15 @@
+password: "{{ .Values.redis.password }}"
+redisSecret: teserach-redis-with-a-long-name
+adminSecret: teserach-admin
+secretName: teserach-tls
+existingSecret: grafana-admin
+passwordKey: password
+userKey: user
+token: ""
+env:
+  - name: ORDER_TOKEN_SECRET
+    valueFrom:
+      secretKeyRef:
+        name: teserach-admin
+        key: order-token-secret
+args: ["--requirepass", "$(REDIS_PASSWORD)"]

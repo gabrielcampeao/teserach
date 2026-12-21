@@ -1,0 +1,8 @@
+redisPassword: s3cr3tvalue1
+password: hunter2hunter2
+stringData:
+  ORDER_TOKEN_SECRET: 3f9a8b7c6d5e4f30
+  client_secret: "abcdefgh1234"
+auth:
+  adminToken: 'tok_live_998877'
+  api_key: AKIA1234567890

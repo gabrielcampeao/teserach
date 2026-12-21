@@ -22,7 +22,19 @@ if grep -rn --include='*.yaml' -E '^\s*image: [^!]*:latest' deploy; then
   fail "images under deploy must use pinned tags"
 fi
 
-if grep -rn --include='*.yaml' -iE '^\s*-?\s*(password|passwd|token|secret|api_?key)\s*:\s*[^{[:space:]][^[:space:]]{7,}' deploy; then
+CREDENTIAL='^\s*-?\s*["'"'"']?(?:(?i:[a-z0-9_]*(?:password|passwd|token|api_?key|secret_?key|client_?secret|private_?key))|secret|SECRET|[A-Za-z0-9_]+_(?:SECRET|secret))["'"'"']?\s*:\s*(?!["'"'"']?\{\{|\$\(|["'"'"']{2}|[|>])["'"'"']?[^\s"'"'"']{8,}'
+
+credentials_in() {
+  grep -rnP --include='*.yaml' "$CREDENTIAL" "$1"
+}
+
+leaks=$(credentials_in scripts/testdata/check-config/leaks | wc -l)
+[ "$leaks" -eq 6 ] || fail "the credential check found $leaks of 6 planted credentials"
+if credentials_in scripts/testdata/check-config/clean; then
+  fail "the credential check flags references that hold no secret"
+fi
+
+if credentials_in deploy; then
   fail "a literal credential appears under deploy"
 fi
 
