@@ -22,7 +22,7 @@ if grep -rn --include='*.yaml' -E '^\s*image: [^!]*:latest' deploy; then
   fail "images under deploy must use pinned tags"
 fi
 
-if grep -rn --include='*.yaml' -iE '(password|token|secret): +[A-Za-z0-9+/]{8,}' deploy | grep -v -E 'secretKeyRef|existingSecret|secretName|passwordKey|userKey'; then
+if grep -rn --include='*.yaml' -iE '^\s*-?\s*(password|passwd|token|secret|api_?key)\s*:\s*[^{[:space:]][^[:space:]]{7,}' deploy; then
   fail "a literal credential appears under deploy"
 fi
 
