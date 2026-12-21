@@ -8,3 +8,13 @@ Every defect that reached a commit gets an entry here. An entry names the sympto
 | [0002](0002-rate-limit-test-shared-redis-state.md) | Rate limit tests failed on a second run | api tests | `rate_limit_applies_per_client`, `spoofed_forwarded_prefixes_do_not_reset_the_limit` |
 | [0003](0003-image-build-without-buildkit.md) | Image build failed after every test had passed | ci | preflight in `scripts/ci.sh` |
 | [0004](0004-credential-check-tied-to-name-length.md) | Credential check failed after renaming the project | ci | `scripts/check-config.sh` |
+| [0005](0005-blocking-stream-read-hit-the-response-timeout.md) | Blocking stream reads hit the client response timeout | worker | `blocking_reads_outlast_the_default_response_timeout` |
+| [0006](0006-one-bad-stream-entry-stopped-ticket-issuing.md) | One bad stream entry stopped ticket issuing | worker | `malformed_entries_go_to_the_dead_letter_stream` |
+| [0007](0007-sweeper-and-holds-could-deadlock.md) | The sweeper and new holds could deadlock | core | `sweeps_and_overlapping_holds_never_deadlock` |
+| [0008](0008-api-metrics-unscraped-and-public.md) | API metrics were never scraped and were public | api, chart | `metrics_stay_off_the_public_listener` |
+| [0009](0009-credential-check-missed-real-keys.md) | The credential check missed real secret keys | ci | fixtures in `scripts/testdata/check-config` |
+| [0010](0010-connection-pools-could-exceed-postgres-limits.md) | Connection pools could exceed the PostgreSQL limit | chart | `DATABASE_POOL_SIZE` per workload |
+| [0011](0011-old-event-link-opened-another-event.md) | A link to an older event opened a different event | page | `a link to an older event opens that event` |
+| [0012](0012-image-rollouts-could-be-reverted.md) | Automatic image rollouts could be reverted | gitops | `ignoreDifferences` on `root` |
+| [0013](0013-request-methods-grew-metric-labels.md) | Arbitrary request methods grew the metrics registry | api | `metrics_stay_off_the_public_listener` |
+| [0014](0014-test-fixtures-failed-after-a-docker-restart.md) | Test fixtures failed after a Docker restart | tests | cold start run after `docker stop` |
