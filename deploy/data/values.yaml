@@ -1,0 +1,13 @@
+postgres:
+  instances: 2
+  image: ghcr.io/cloudnative-pg/postgresql:18.1-minimal-trixie
+  storage: 1Gi
+  resources:
+    requests: { cpu: 100m, memory: 192Mi }
+    limits: { cpu: "1", memory: 384Mi }
+redis:
+  image: redis:8.4.0-alpine
+  storage: 512Mi
+  resources:
+    requests: { cpu: 50m, memory: 48Mi }
+    limits: { cpu: 300m, memory: 128Mi }

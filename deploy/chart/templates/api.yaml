@@ -1,0 +1,146 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tessera-api
+  labels:
+    app.kubernetes.io/name: tessera-api
+    {{- include "tessera.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.api.replicas }}
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: tessera-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: tessera-api
+        app.kubernetes.io/part-of: tessera
+        tessera.io/database-client: "true"
+        tessera.io/redis-client: "true"
+    spec:
+      terminationGracePeriodSeconds: 30
+      automountServiceAccountToken: false
+      {{- include "tessera.spread" (dict "name" "tessera-api") | nindent 6 }}
+      containers:
+        - name: api
+          image: {{ include "tessera.apiImage" . }}
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: metrics
+              containerPort: 9090
+          env:
+            {{- include "tessera.env" . | nindent 12 }}
+            - name: HOLD_TTL_SECONDS
+              value: {{ .Values.api.holdTtlSeconds | quote }}
+            - name: RATE_LIMIT_PER_MINUTE
+              value: {{ .Values.api.rateLimitPerMinute | quote }}
+            - name: TRUST_FORWARDED_FOR
+              value: "true"
+            - name: ADMIN_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.adminSecret }}
+                  key: token
+            - name: ORDER_TOKEN_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.adminSecret }}
+                  key: order-token-secret
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          resources:
+            {{- toYaml .Values.api.resources | nindent 12 }}
+          securityContext:
+            {{- include "tessera.securityContext" . | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tessera-api
+  labels:
+    app.kubernetes.io/name: tessera-api
+    {{- include "tessera.labels" . | nindent 4 }}
+spec:
+  selector:
+    app.kubernetes.io/name: tessera-api
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+    - name: metrics
+      port: 9090
+      targetPort: metrics
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: tessera-api
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: tessera-api
+  minReplicas: {{ .Values.api.replicas }}
+  maxReplicas: {{ .Values.api.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.api.targetCPU }}
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 120
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: tessera-api
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: tessera-api
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: tessera-api
+  annotations:
+    cert-manager.io/cluster-issuer: {{ .Values.clusterIssuer }}
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [{{ .Values.host | quote }}]
+      secretName: tessera-tls
+  rules:
+    - host: {{ .Values.host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: tessera-api
+                port:
+                  name: http

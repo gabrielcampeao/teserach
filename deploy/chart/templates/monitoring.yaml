@@ -1,0 +1,25 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: tessera
+  labels:
+    {{- include "tessera.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [tessera-api, tessera-worker]
+  endpoints:
+    - port: metrics
+      interval: 15s
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tessera-dashboard
+  labels:
+    grafana_dashboard: "1"
+data:
+  tessera.json: |-
+{{ .Files.Get "dashboards/tessera.json" | indent 4 }}

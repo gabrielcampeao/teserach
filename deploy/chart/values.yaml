@@ -1,0 +1,32 @@
+host: tessera.localhost
+clusterIssuer: tessera-ca
+databaseSecret: tessera-db-app
+redisSecret: tessera-redis
+adminSecret: tessera-admin
+redisHost: tessera-redis
+
+api:
+  image:
+    name: tessera-registry:5000/tessera-api
+    tag: bootstrap
+  replicas: 2
+  maxReplicas: 6
+  targetCPU: 60
+  holdTtlSeconds: 300
+  rateLimitPerMinute: 120000
+  resources:
+    requests: { cpu: 100m, memory: 64Mi }
+    limits: { cpu: 500m, memory: 192Mi }
+
+worker:
+  image:
+    name: tessera-registry:5000/tessera-worker
+    tag: bootstrap
+  replicas: 2
+  resources:
+    requests: { cpu: 50m, memory: 48Mi }
+    limits: { cpu: 300m, memory: 128Mi }
+
+purge:
+  schedule: "17 * * * *"
+  retentionHours: 24

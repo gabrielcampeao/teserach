@@ -1,0 +1,5 @@
+apiVersion: v2
+name: tessera-data
+description: PostgreSQL and Redis for Tessera
+type: application
+version: 0.1.0
