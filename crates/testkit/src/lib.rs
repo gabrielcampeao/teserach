@@ -169,3 +169,8 @@ pub async fn count(pool: &PgPool, sql: &'static str) -> i64 {
         .await
         .expect("count query runs")
 }
+
+pub fn tokens() -> tessera_core::orders::OrderTokens {
+    tessera_core::orders::OrderTokens::new(b"tessera test order token secret 0123456789")
+        .expect("test secret is long enough")
+}

@@ -24,9 +24,14 @@ async fn order_sells_the_seats_and_writes_the_outbox() {
     let db = TestDb::start().await;
     let (hold_id, seats) = held(&db, 2).await;
 
-    let response = orders::place(&db.pool, "key-order-1", &PlaceOrder { hold_id })
-        .await
-        .expect("order is placed");
+    let response = orders::place(
+        &db.pool,
+        &common::tokens(),
+        "key-order-1",
+        &PlaceOrder { hold_id },
+    )
+    .await
+    .expect("order is placed");
 
     assert_eq!(response.status, 201);
     assert_eq!(response.body["total_cents"], 9000);
@@ -45,10 +50,10 @@ async fn same_key_same_body_returns_same_order() {
     let (hold_id, _) = held(&db, 1).await;
     let request = PlaceOrder { hold_id };
 
-    let first = orders::place(&db.pool, "key-repeat-1", &request)
+    let first = orders::place(&db.pool, &common::tokens(), "key-repeat-1", &request)
         .await
         .expect("first call");
-    let second = orders::place(&db.pool, "key-repeat-1", &request)
+    let second = orders::place(&db.pool, &common::tokens(), "key-repeat-1", &request)
         .await
         .expect("second call");
 
@@ -65,10 +70,21 @@ async fn same_key_different_body_is_rejected() {
     let (hold_a, _) = held(&db, 1).await;
     let (hold_b, _) = held(&db, 1).await;
 
-    orders::place(&db.pool, "key-mismatch", &PlaceOrder { hold_id: hold_a })
-        .await
-        .expect("first call");
-    let second = orders::place(&db.pool, "key-mismatch", &PlaceOrder { hold_id: hold_b }).await;
+    orders::place(
+        &db.pool,
+        &common::tokens(),
+        "key-mismatch",
+        &PlaceOrder { hold_id: hold_a },
+    )
+    .await
+    .expect("first call");
+    let second = orders::place(
+        &db.pool,
+        &common::tokens(),
+        "key-mismatch",
+        &PlaceOrder { hold_id: hold_b },
+    )
+    .await;
 
     assert!(matches!(second, Err(AppError::IdempotencyMismatch)));
     assert_eq!(
@@ -84,9 +100,15 @@ async fn fifty_parallel_calls_same_key_create_one_order() {
 
     let calls = (0..50).map(|_| {
         let pool = db.pool.clone();
-        tokio::spawn(
-            async move { orders::place(&pool, "key-parallel", &PlaceOrder { hold_id }).await },
-        )
+        tokio::spawn(async move {
+            orders::place(
+                &pool,
+                &common::tokens(),
+                "key-parallel",
+                &PlaceOrder { hold_id },
+            )
+            .await
+        })
     });
     let responses: Vec<_> = join_all(calls)
         .await
@@ -116,6 +138,7 @@ async fn different_keys_on_one_hold_sell_it_once() {
         tokio::spawn(async move {
             orders::place(
                 &pool,
+                &common::tokens(),
                 &format!("key-distinct-{i:02}"),
                 &PlaceOrder { hold_id },
             )
@@ -145,9 +168,14 @@ async fn expired_hold_returns_gone_before_any_sweep() {
         .expect("hold is created");
     tokio::time::sleep(Duration::from_millis(20)).await;
 
-    let response = orders::place(&db.pool, "key-expired", &PlaceOrder { hold_id: hold.id })
-        .await
-        .expect("call returns a stored response");
+    let response = orders::place(
+        &db.pool,
+        &common::tokens(),
+        "key-expired",
+        &PlaceOrder { hold_id: hold.id },
+    )
+    .await
+    .expect("call returns a stored response");
 
     assert_eq!(response.status, 410);
     assert_eq!(response.body["error"], "hold_expired");
@@ -162,16 +190,31 @@ async fn expired_hold_returns_gone_before_any_sweep() {
 async fn failed_attempt_is_replayed_not_retried() {
     let db = TestDb::start().await;
     let (hold_id, _) = held(&db, 1).await;
-    orders::place(&db.pool, "key-winner", &PlaceOrder { hold_id })
-        .await
-        .expect("winner");
+    orders::place(
+        &db.pool,
+        &common::tokens(),
+        "key-winner",
+        &PlaceOrder { hold_id },
+    )
+    .await
+    .expect("winner");
 
-    let first = orders::place(&db.pool, "key-loser", &PlaceOrder { hold_id })
-        .await
-        .expect("loser");
-    let replay = orders::place(&db.pool, "key-loser", &PlaceOrder { hold_id })
-        .await
-        .expect("replay");
+    let first = orders::place(
+        &db.pool,
+        &common::tokens(),
+        "key-loser",
+        &PlaceOrder { hold_id },
+    )
+    .await
+    .expect("loser");
+    let replay = orders::place(
+        &db.pool,
+        &common::tokens(),
+        "key-loser",
+        &PlaceOrder { hold_id },
+    )
+    .await
+    .expect("replay");
 
     assert_eq!(first.status, 409);
     assert_eq!(replay, first);
@@ -182,6 +225,7 @@ async fn unknown_hold_is_not_found() {
     let db = TestDb::start().await;
     let response = orders::place(
         &db.pool,
+        &common::tokens(),
         "key-unknown",
         &PlaceOrder {
             hold_id: Uuid::now_v7(),
@@ -197,7 +241,7 @@ async fn malformed_key_is_rejected_and_not_stored() {
     let db = TestDb::start().await;
     let (hold_id, _) = held(&db, 1).await;
     for key in ["short", "has space inside", &"x".repeat(201)] {
-        let result = orders::place(&db.pool, key, &PlaceOrder { hold_id }).await;
+        let result = orders::place(&db.pool, &common::tokens(), key, &PlaceOrder { hold_id }).await;
         assert!(
             matches!(result, Err(AppError::Validation(_))),
             "key {key:?}"
@@ -207,4 +251,61 @@ async fn malformed_key_is_rejected_and_not_stored() {
         common::count(&db.pool, "SELECT count(*) FROM idempotency_keys").await,
         0
     );
+}
+
+#[tokio::test]
+async fn order_lookup_requires_the_access_token() {
+    let db = TestDb::start().await;
+    let (hold_id, _) = held(&db, 1).await;
+    let response = orders::place(
+        &db.pool,
+        &common::tokens(),
+        "key-token-1",
+        &PlaceOrder { hold_id },
+    )
+    .await
+    .expect("order is placed");
+    let id: Uuid = serde_json::from_value(response.body["id"].clone()).expect("order id");
+    let token = response.body["access_token"]
+        .as_str()
+        .expect("token is returned")
+        .to_owned();
+    assert_eq!(token.len(), 64);
+
+    let found = orders::get(&db.pool, &common::tokens(), id, &token)
+        .await
+        .expect("owner reads the order");
+    assert_eq!(found.id, id);
+    assert!(matches!(
+        orders::get(&db.pool, &common::tokens(), id, "0".repeat(64).as_str()).await,
+        Err(AppError::NotFound)
+    ));
+
+    let stored: serde_json::Value =
+        sqlx::query_scalar("SELECT response_body FROM idempotency_keys WHERE key = 'key-token-1'")
+            .fetch_one(&db.pool)
+            .await
+            .expect("response is stored");
+    assert!(stored.get("access_token").is_none());
+    assert!(!stored.to_string().contains(&token));
+
+    let other = tessera_core::orders::OrderTokens::new(&[7u8; 32]).expect("secret is long enough");
+    assert!(matches!(
+        orders::get(&db.pool, &other, id, &token).await,
+        Err(AppError::NotFound)
+    ));
+    assert!(matches!(
+        orders::get(&db.pool, &common::tokens(), id, "not hex").await,
+        Err(AppError::NotFound)
+    ));
+
+    let replay = orders::place(
+        &db.pool,
+        &common::tokens(),
+        "key-token-1",
+        &PlaceOrder { hold_id },
+    )
+    .await
+    .expect("replay succeeds");
+    assert_eq!(replay.body["access_token"], token.as_str());
 }

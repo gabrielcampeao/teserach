@@ -20,6 +20,8 @@ pub enum AppError {
     BadRequest(String),
     #[error("too many requests, try again in a minute")]
     RateLimited,
+    #[error("a valid bearer token is required")]
+    Unauthorized,
     #[error("idempotency key was already used with a different request")]
     IdempotencyMismatch,
     #[error("internal error")]
@@ -37,6 +39,7 @@ impl AppError {
             }
             AppError::BadRequest(_) => StatusCode::BAD_REQUEST,
             AppError::RateLimited => StatusCode::TOO_MANY_REQUESTS,
+            AppError::Unauthorized => StatusCode::UNAUTHORIZED,
             AppError::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
@@ -50,6 +53,7 @@ impl AppError {
             AppError::Validation(_) => "validation_failed",
             AppError::BadRequest(_) => "bad_request",
             AppError::RateLimited => "rate_limited",
+            AppError::Unauthorized => "unauthorized",
             AppError::IdempotencyMismatch => "idempotency_key_reused",
             AppError::Internal(_) => "internal",
         }

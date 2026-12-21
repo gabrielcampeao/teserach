@@ -10,6 +10,7 @@ publish.workspace = true
 axum.workspace = true
 chrono.workspace = true
 hex.workspace = true
+hmac.workspace = true
 redis.workspace = true
 serde.workspace = true
 serde_json.workspace = true

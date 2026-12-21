@@ -81,6 +81,7 @@ async fn sweeper_leaves_confirmed_holds_alone() {
     .expect("hold");
     orders::place(
         &db.pool,
+        &common::tokens(),
         "key-before-expiry",
         &PlaceOrder { hold_id: hold.id },
     )
@@ -100,9 +101,14 @@ async fn publisher_sends_only_committed_orders_once() {
     let hold = holds::create(&db.pool, event.id, &[seats[0].id], Duration::from_secs(60))
         .await
         .expect("hold");
-    orders::place(&db.pool, "key-publish-1", &PlaceOrder { hold_id: hold.id })
-        .await
-        .expect("order");
+    orders::place(
+        &db.pool,
+        &common::tokens(),
+        "key-publish-1",
+        &PlaceOrder { hold_id: hold.id },
+    )
+    .await
+    .expect("order");
 
     let mut tx = db.pool.begin().await.expect("tx");
     sqlx::query("INSERT INTO outbox (id, topic, payload) VALUES ($1, 'order.confirmed', '{}')")
@@ -136,9 +142,14 @@ async fn consumer_issues_tickets_and_ignores_redelivery() {
     let hold = holds::create(&db.pool, event.id, &ids, Duration::from_secs(60))
         .await
         .expect("hold");
-    let order = orders::place(&db.pool, "key-tickets-1", &PlaceOrder { hold_id: hold.id })
-        .await
-        .expect("order");
+    let order = orders::place(
+        &db.pool,
+        &common::tokens(),
+        "key-tickets-1",
+        &PlaceOrder { hold_id: hold.id },
+    )
+    .await
+    .expect("order");
     outbox::publish_once(&db.pool, &mut redis.conn, &redis.stream, 100)
         .await
         .expect("publish");

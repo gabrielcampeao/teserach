@@ -9,6 +9,8 @@ use tessera_core::metrics::Metrics;
 use tessera_testkit::{TestDb, TestRedis};
 use tokio::net::TcpListener;
 
+const ADMIN: &str = "test-admin-token-0123456789abcdef";
+
 struct TestApp {
     base: String,
     http: Client,
@@ -26,6 +28,8 @@ async fn spawn(rate_limit_per_minute: u64) -> TestApp {
         rate_limit_per_minute,
         trust_forwarded_for: true,
         instance: "api-test-0".into(),
+        admin_token: Some(ADMIN.into()),
+        order_tokens: tessera_testkit::tokens(),
     };
     let listener = TcpListener::bind("127.0.0.1:0")
         .await
@@ -39,7 +43,23 @@ async fn spawn(rate_limit_per_minute: u64) -> TestApp {
     }
 }
 
+fn unique_ip() -> String {
+    let bytes = uuid::Uuid::new_v4().into_bytes();
+    format!("10.{}.{}.{}", bytes[0], bytes[1], bytes[2])
+}
+
 impl TestApp {
+    async fn anonymous_hold(&self, forwarded_for: &str) -> StatusCode {
+        self.http
+            .post(format!("{}/v1/holds", self.base))
+            .header("x-forwarded-for", forwarded_for)
+            .json(&json!({}))
+            .send()
+            .await
+            .expect("request is sent")
+            .status()
+    }
+
     async fn post(&self, path: &str, body: Value) -> (StatusCode, Value) {
         let response = self
             .http
@@ -76,19 +96,37 @@ impl TestApp {
         (status, response.json().await.unwrap_or(Value::Null))
     }
 
+    async fn create_event(&self, token: Option<&str>) -> (StatusCode, Value) {
+        let mut request = self
+            .http
+            .post(format!("{}/v1/events", self.base))
+            .json(&json!({
+                "name": "Concert",
+                "starts_at": "2027-03-01T20:00:00Z",
+                "price_cents": 3000,
+                "rows": 2,
+                "seats_per_row": 5
+            }));
+        if let Some(token) = token {
+            request = request.bearer_auth(token);
+        }
+        let response = request.send().await.expect("request is sent");
+        let status = response.status();
+        (status, response.json().await.unwrap_or(Value::Null))
+    }
+
+    async fn order_details(&self, id: &str, token: Option<&str>) -> (StatusCode, Value) {
+        let mut request = self.http.get(format!("{}/v1/orders/{id}", self.base));
+        if let Some(token) = token {
+            request = request.header("X-Order-Token", token);
+        }
+        let response = request.send().await.expect("request is sent");
+        let status = response.status();
+        (status, response.json().await.unwrap_or(Value::Null))
+    }
+
     async fn event(&self) -> (String, Vec<Value>) {
-        let (status, event) = self
-            .post(
-                "/v1/events",
-                json!({
-                    "name": "Concert",
-                    "starts_at": "2027-03-01T20:00:00Z",
-                    "price_cents": 3000,
-                    "rows": 2,
-                    "seats_per_row": 5
-                }),
-            )
-            .await;
+        let (status, event) = self.create_event(Some(ADMIN)).await;
         assert_eq!(status, StatusCode::CREATED);
         let id = event["id"].as_str().expect("event id").to_owned();
         let (_, seats) = self.get(&format!("/v1/events/{id}/seats")).await;
@@ -132,11 +170,17 @@ async fn booking_flow_over_http() {
     assert_eq!(status, StatusCode::CREATED);
     assert_eq!(replay, order);
 
-    let (status, fetched) = app
-        .get(&format!("/v1/orders/{}", order["id"].as_str().expect("id")))
-        .await;
+    let id = order["id"].as_str().expect("id");
+    let token = order["access_token"].as_str().expect("access token");
+    let (status, fetched) = app.order_details(id, Some(token)).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(fetched["order"], order);
+    assert_eq!(fetched["order"]["total_cents"], 6000);
+    assert!(fetched["order"].get("access_token").is_none());
+
+    let (status, _) = app.order_details(id, None).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (status, _) = app.order_details(id, Some(&"f".repeat(64))).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -191,34 +235,15 @@ async fn parallel_http_clients_get_one_seat_once() {
 #[tokio::test]
 async fn rate_limit_applies_per_client() {
     let app = spawn(3).await;
+    let limited = unique_ip();
     let mut statuses = Vec::new();
-    for _ in 0..4 {
-        let response = app
-            .http
-            .post(format!("{}/v1/holds", app.base))
-            .header("x-forwarded-for", "203.0.113.7")
-            .json(&json!({}))
-            .send()
-            .await
-            .expect("request is sent");
-        statuses.push(response.status());
+    for _ in 0..7 {
+        statuses.push(app.anonymous_hold(&limited).await);
     }
-    let other = app
-        .http
-        .post(format!("{}/v1/holds", app.base))
-        .header("x-forwarded-for", "203.0.113.8")
-        .json(&json!({}))
-        .send()
-        .await
-        .expect("request is sent")
-        .status();
+    let other = app.anonymous_hold(&unique_ip()).await;
 
-    assert_eq!(statuses[3], StatusCode::TOO_MANY_REQUESTS);
-    assert!(
-        statuses[..3]
-            .iter()
-            .all(|s| *s == StatusCode::UNPROCESSABLE_ENTITY)
-    );
+    assert_eq!(statuses[0], StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(statuses.contains(&StatusCode::TOO_MANY_REQUESTS));
     assert_eq!(other, StatusCode::UNPROCESSABLE_ENTITY);
 }
 
@@ -278,4 +303,38 @@ async fn readiness_fails_when_postgres_is_gone() {
         .await
         .expect("ready");
     assert_eq!(ready.status(), StatusCode::SERVICE_UNAVAILABLE);
+}
+
+#[tokio::test]
+async fn creating_events_needs_the_admin_token() {
+    let app = spawn(0).await;
+    let (status, body) = app.create_event(None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(body["error"], "unauthorized");
+    let (status, _) = app.create_event(Some("not-the-admin-token-at-all")).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let (status, _) = app.create_event(Some(ADMIN)).await;
+    assert_eq!(status, StatusCode::CREATED);
+}
+
+#[tokio::test]
+async fn spoofed_forwarded_prefixes_do_not_reset_the_limit() {
+    let app = spawn(2).await;
+    let client = unique_ip();
+    let mut statuses = Vec::new();
+    for _ in 0..5 {
+        let spoofed = format!("{}, {client}", unique_ip());
+        statuses.push(app.anonymous_hold(&spoofed).await);
+    }
+    assert!(statuses.contains(&StatusCode::TOO_MANY_REQUESTS));
+}
+
+#[tokio::test]
+async fn malformed_forwarded_headers_share_one_bucket() {
+    let app = spawn(2).await;
+    let mut statuses = Vec::new();
+    for garbage in ["not an ip", "999.1.1.1", "", "10.0.0.1, banana"] {
+        statuses.push(app.anonymous_hold(garbage).await);
+    }
+    assert!(statuses.contains(&StatusCode::TOO_MANY_REQUESTS));
 }

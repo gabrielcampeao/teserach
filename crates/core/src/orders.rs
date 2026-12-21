@@ -1,5 +1,7 @@
+use hmac::{Hmac, KeyInit, Mac};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use sha2::Sha256;
 use sqlx::{Acquire, PgConnection, PgPool};
 use uuid::Uuid;
 
@@ -15,8 +17,63 @@ pub struct PlaceOrder {
     pub hold_id: Uuid,
 }
 
+pub const MIN_TOKEN_SECRET_LEN: usize = 32;
+
+#[derive(Clone)]
+pub struct OrderTokens {
+    secret: Vec<u8>,
+}
+
+impl OrderTokens {
+    pub fn new(secret: &[u8]) -> Result<Self, AppError> {
+        if secret.len() < MIN_TOKEN_SECRET_LEN {
+            return Err(AppError::Internal(
+                format!("the order token secret needs at least {MIN_TOKEN_SECRET_LEN} bytes")
+                    .into(),
+            ));
+        }
+        Ok(Self {
+            secret: secret.to_vec(),
+        })
+    }
+
+    fn mac(&self, order_id: Uuid) -> Hmac<Sha256> {
+        let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(&self.secret)
+            .unwrap_or_else(|_| unreachable!("HMAC accepts keys of any length"));
+        mac.update(b"tessera order access v1");
+        mac.update(order_id.as_bytes());
+        mac
+    }
+
+    pub fn issue(&self, order_id: Uuid) -> String {
+        hex::encode(self.mac(order_id).finalize().into_bytes())
+    }
+
+    pub fn verify(&self, order_id: Uuid, token: &str) -> bool {
+        match hex::decode(token) {
+            Ok(bytes) => self.mac(order_id).verify_slice(&bytes).is_ok(),
+            Err(_) => false,
+        }
+    }
+}
+
+fn with_access_token(mut body: serde_json::Value, tokens: &OrderTokens) -> serde_json::Value {
+    let id = body
+        .get("id")
+        .and_then(|v| v.as_str())
+        .and_then(|v| Uuid::parse_str(v).ok());
+    if let (Some(id), Some(map)) = (id, body.as_object_mut()) {
+        map.insert(
+            "access_token".into(),
+            serde_json::Value::String(tokens.issue(id)),
+        );
+    }
+    body
+}
+
 pub async fn place(
     pool: &PgPool,
+    tokens: &OrderTokens,
     key: &str,
     request: &PlaceOrder,
 ) -> Result<StoredResponse, AppError> {
@@ -51,6 +108,10 @@ pub async fn place(
             return Err(AppError::IdempotencyMismatch);
         }
         return match (status, body) {
+            (Some(201), Some(body)) => Ok(StoredResponse {
+                status: 201,
+                body: with_access_token(body, tokens),
+            }),
             (Some(status), Some(body)) => Ok(StoredResponse {
                 status: u16::try_from(status).map_err(|e| AppError::Internal(Box::new(e)))?,
                 body,
@@ -92,6 +153,12 @@ pub async fn place(
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
+    if response.status == 201 {
+        return Ok(StoredResponse {
+            status: 201,
+            body: with_access_token(response.body, tokens),
+        });
+    }
     Ok(response)
 }
 
@@ -165,7 +232,15 @@ pub async fn confirm(conn: &mut PgConnection, hold_id: Uuid) -> Result<Order, Ap
     Ok(order)
 }
 
-pub async fn get(pool: &PgPool, id: Uuid) -> Result<Order, AppError> {
+pub async fn get(
+    pool: &PgPool,
+    tokens: &OrderTokens,
+    id: Uuid,
+    access_token: &str,
+) -> Result<Order, AppError> {
+    if !tokens.verify(id, access_token) {
+        return Err(AppError::NotFound);
+    }
     sqlx::query_as::<_, Order>(
         "SELECT id, hold_id, event_id, total_cents, created_at FROM orders WHERE id = $1",
     )

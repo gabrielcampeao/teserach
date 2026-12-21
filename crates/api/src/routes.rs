@@ -10,6 +10,7 @@ use axum::routing::{get, post};
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_json::json;
+use sha2::{Digest, Sha256};
 use tessera_core::events::{self, NewEvent};
 use tessera_core::orders::{self, PlaceOrder};
 use tessera_core::{AppError, holds, tickets};
@@ -50,10 +51,30 @@ struct CreateEvent {
     seats_per_row: u8,
 }
 
+fn digest(value: &str) -> [u8; 32] {
+    Sha256::digest(value.as_bytes()).into()
+}
+
+fn require_admin(state: &AppState, headers: &HeaderMap) -> Result<(), AppError> {
+    let expected = state.admin_token.as_deref().ok_or(AppError::Unauthorized)?;
+    let presented = headers
+        .get("authorization")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .ok_or(AppError::Unauthorized)?;
+    if digest(presented) == digest(expected) {
+        Ok(())
+    } else {
+        Err(AppError::Unauthorized)
+    }
+}
+
 async fn create_event(
     State(state): State<AppState>,
+    headers: HeaderMap,
     JsonBody(body): JsonBody<CreateEvent>,
 ) -> Result<Response, AppError> {
+    require_admin(&state, &headers)?;
     let event = events::create(
         &state.pool,
         NewEvent {
@@ -117,7 +138,7 @@ async fn place_order(
         .get("idempotency-key")
         .and_then(|v| v.to_str().ok())
         .ok_or_else(|| AppError::BadRequest("the Idempotency-Key header is required".into()))?;
-    let stored = orders::place(&state.pool, key, &body).await?;
+    let stored = orders::place(&state.pool, &state.order_tokens, key, &body).await?;
     let status =
         StatusCode::from_u16(stored.status).map_err(|e| AppError::Internal(Box::new(e)))?;
     let outcome = if status == StatusCode::CREATED {
@@ -134,8 +155,13 @@ async fn place_order(
 async fn get_order(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
+    headers: HeaderMap,
 ) -> Result<Response, AppError> {
-    let order = orders::get(&state.pool, id).await?;
+    let token = headers
+        .get("x-order-token")
+        .and_then(|v| v.to_str().ok())
+        .ok_or_else(|| AppError::BadRequest("the X-Order-Token header is required".into()))?;
+    let order = orders::get(&state.pool, &state.order_tokens, id, token).await?;
     let issued = tickets::for_order(&state.pool, id).await?;
     Ok(Json(json!({ "order": order, "tickets": issued })).into_response())
 }

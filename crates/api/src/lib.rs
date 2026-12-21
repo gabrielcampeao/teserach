@@ -11,6 +11,7 @@ use axum::Router;
 use redis::aio::ConnectionManager;
 use sqlx::PgPool;
 use tessera_core::metrics::Metrics;
+use tessera_core::orders::OrderTokens;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -21,6 +22,8 @@ pub struct AppState {
     pub rate_limit_per_minute: u64,
     pub trust_forwarded_for: bool,
     pub instance: String,
+    pub admin_token: Option<String>,
+    pub order_tokens: OrderTokens,
 }
 
 pub fn router(state: AppState) -> Router {

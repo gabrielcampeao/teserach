@@ -120,9 +120,11 @@ function orderKey(holdId) {
   return key;
 }
 
-async function showTickets(orderId) {
+async function showTickets(orderId, accessToken) {
   for (let attempt = 0; attempt < 20; attempt += 1) {
-    const { status, body } = await api(`/v1/orders/${orderId}`);
+    const { status, body } = await api(`/v1/orders/${orderId}`, {
+      headers: { "x-order-token": accessToken },
+    });
     if (status === 200 && body.tickets.length > 0) {
       const list = document.createElement("ul");
       for (const ticket of body.tickets) {
@@ -160,7 +162,7 @@ async function confirmOrder() {
     say("");
     state.picked.clear();
     await loadSeats();
-    await showTickets(body.id);
+    await showTickets(body.id, body.access_token);
   } else if (status === 410) {
     say("Your hold expired. Pick the seats again.");
     resetHold();

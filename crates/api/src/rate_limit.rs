@@ -1,4 +1,4 @@
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use axum::extract::{ConnectInfo, MatchedPath, Request, State};
@@ -10,14 +10,23 @@ use tessera_core::AppError;
 use crate::AppState;
 
 fn client_ip(state: &AppState, req: &Request) -> String {
-    if state.trust_forwarded_for
-        && let Some(first) = req
+    if state.trust_forwarded_for {
+        let appended = req
             .headers()
-            .get("x-forwarded-for")
-            .and_then(|v| v.to_str().ok())
-            .and_then(|v| v.split(',').next())
-    {
-        return first.trim().to_owned();
+            .get_all("x-forwarded-for")
+            .iter()
+            .next_back()
+            .map(|v| v.to_str().ok().and_then(|v| v.rsplit(',').next()));
+        match appended {
+            Some(Some(entry)) => {
+                return match entry.trim().parse::<IpAddr>() {
+                    Ok(ip) => ip.to_string(),
+                    Err(_) => "malformed-forwarded-for".into(),
+                };
+            }
+            Some(None) => return "malformed-forwarded-for".into(),
+            None => {}
+        }
     }
     req.extensions()
         .get::<ConnectInfo<SocketAddr>>()

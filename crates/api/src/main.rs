@@ -5,6 +5,7 @@ use std::time::Duration;
 use anyhow::Context;
 use tessera_api::AppState;
 use tessera_core::metrics::Metrics;
+use tessera_core::orders::OrderTokens;
 use tracing_subscriber::EnvFilter;
 
 fn var(name: &str, default: &str) -> String {
@@ -58,6 +59,12 @@ async fn main() -> anyhow::Result<()> {
         rate_limit_per_minute: var("RATE_LIMIT_PER_MINUTE", "600").parse()?,
         trust_forwarded_for: var("TRUST_FORWARDED_FOR", "false").parse()?,
         instance: var("POD_NAME", "local"),
+        admin_token: env::var("ADMIN_TOKEN").ok().filter(|t| t.len() >= 24),
+        order_tokens: OrderTokens::new(
+            env::var("ORDER_TOKEN_SECRET")
+                .context("ORDER_TOKEN_SECRET is required")?
+                .as_bytes(),
+        )?,
     };
 
     let bind = var("BIND_ADDR", "0.0.0.0:8080");

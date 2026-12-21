@@ -69,5 +69,12 @@ async fn concurrent_migrations_apply_once() {
         run.expect("task finishes").expect("migration succeeds");
     }
     let applied = common::count(&db.pool, "SELECT count(*) FROM _sqlx_migrations").await;
-    assert_eq!(applied, 1);
+    let expected = i64::try_from(tessera_core::db::MIGRATOR.iter().count()).expect("fits");
+    assert_eq!(applied, expected);
+    let failed = common::count(
+        &db.pool,
+        "SELECT count(*) FROM _sqlx_migrations WHERE NOT success",
+    )
+    .await;
+    assert_eq!(failed, 0);
 }
