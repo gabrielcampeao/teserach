@@ -20,6 +20,11 @@ if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   exit 1
 fi
 
+if ! docker buildx version >/dev/null 2>&1; then
+  echo "docker buildx is missing, the Dockerfile cache mounts need BuildKit" >&2
+  exit 1
+fi
+
 trap 'status failure "failed at: $BASH_COMMAND"' ERR
 status pending "running checks"
 
