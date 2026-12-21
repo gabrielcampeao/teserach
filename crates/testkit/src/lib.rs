@@ -42,7 +42,7 @@ async fn postgres_port() -> u16 {
 
 async fn admin_pool(port: u16) -> PgPool {
     let url = format!("postgres://postgres:postgres@127.0.0.1:{port}/postgres");
-    for _ in 0..60 {
+    for _ in 0..240 {
         if let Ok(pool) = teserach_core::db::connect(&url, 4).await {
             return pool;
         }
@@ -106,6 +106,22 @@ pub struct TestRedis {
     pub stream: String,
 }
 
+async fn redis_ready(url: &str) -> ConnectionManager {
+    let client = redis::Client::open(url).expect("redis url parses");
+    for _ in 0..240 {
+        if let Ok(mut conn) = ConnectionManager::new(client.clone()).await
+            && redis::cmd("PING")
+                .query_async::<String>(&mut conn)
+                .await
+                .is_ok()
+        {
+            return conn;
+        }
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
+    panic!("redis never answered PING");
+}
+
 impl TestRedis {
     pub async fn start() -> TestRedis {
         let (_, port) = REDIS
@@ -126,10 +142,7 @@ impl TestRedis {
             })
             .await;
         let url = format!("redis://127.0.0.1:{port}");
-        let client = redis::Client::open(url.as_str()).expect("redis url parses");
-        let conn = ConnectionManager::new(client)
-            .await
-            .expect("redis connects");
+        let conn = redis_ready(&url).await;
         TestRedis {
             conn,
             url,
