@@ -1,0 +1,82 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: tessera-images-from-local-registry
+spec:
+  validationFailureAction: Enforce
+  background: false
+  rules:
+    - name: local-registry-only
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaces: [tessera]
+              selector:
+                matchExpressions:
+                  - key: app.kubernetes.io/part-of
+                    operator: In
+                    values: [tessera]
+      validate:
+        message: Tessera workloads must run images from tessera-registry:5000 with a commit tag.
+        pattern:
+          spec:
+            containers:
+              - image: "tessera-registry:5000/*"
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: tessera-restricted-pods
+spec:
+  validationFailureAction: Enforce
+  background: false
+  rules:
+    - name: non-root-read-only
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaces: [tessera]
+      exclude:
+        any:
+          - resources:
+              selector:
+                matchExpressions:
+                  - key: cnpg.io/cluster
+                    operator: Exists
+      validate:
+        message: Containers must run as non root, drop all capabilities and set limits.
+        pattern:
+          spec:
+            containers:
+              - securityContext:
+                  runAsNonRoot: true
+                  allowPrivilegeEscalation: false
+                  capabilities:
+                    drop: ["ALL"]
+                resources:
+                  limits:
+                    memory: "?*"
+                    cpu: "?*"
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: tessera-no-latest-tag
+spec:
+  validationFailureAction: Enforce
+  background: false
+  rules:
+    - name: pinned-tags
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaces: [tessera]
+      validate:
+        message: Images must use a pinned tag, never latest.
+        pattern:
+          spec:
+            containers:
+              - image: "!*:latest"

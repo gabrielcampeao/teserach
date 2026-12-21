@@ -1,0 +1,29 @@
+apiVersion: argocd-image-updater.argoproj.io/v1alpha1
+kind: ImageUpdater
+metadata:
+  name: tessera
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "4"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  writeBackConfig:
+    method: argocd
+  commonUpdateSettings:
+    updateStrategy: newest-build
+    allowTags: "regexp:^[0-9a-f]{12}$"
+  applicationRefs:
+    - namePattern: tessera
+      images:
+        - alias: api
+          imageName: tessera-registry:5000/tessera-api
+          manifestTargets:
+            helm:
+              name: api.image.name
+              tag: api.image.tag
+        - alias: worker
+          imageName: tessera-registry:5000/tessera-worker
+          manifestTargets:
+            helm:
+              name: worker.image.name
+              tag: worker.image.tag

@@ -1,0 +1,17 @@
+global:
+  domain: argocd.localhost
+configs:
+  params:
+    server.insecure: true
+  cm:
+    timeout.reconciliation: 60s
+dex:
+  enabled: false
+notifications:
+  enabled: false
+applicationSet:
+  replicas: 1
+server:
+  ingress:
+    enabled: true
+    ingressClassName: traefik
