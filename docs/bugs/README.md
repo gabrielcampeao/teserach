@@ -30,3 +30,4 @@ Every defect that reached a commit gets an entry here. An entry names the sympto
 | [0024](0024-race-test-matched-a-hidden-element.md) | The race test matched a hidden element | e2e | `two browsers race for one seat and exactly one wins` |
 | [0025](0025-cached-images-were-never-rolled-out.md) | Cached images were never rolled out | ci | date check in `scripts/ci.sh` |
 | [0026](0026-grafana-stalled-when-the-dashboard-opened.md) | Grafana stalled when the dashboard opened | monitoring | manual, see the entry |
+| [0027](0027-metrics-were-lost-on-restart.md) | Metrics were lost on restart | monitoring | manual, see the entry |

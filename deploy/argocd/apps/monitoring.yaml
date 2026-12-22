@@ -54,6 +54,14 @@ spec:
             serviceMonitorSelectorNilUsesHelmValues: false
             podMonitorSelectorNilUsesHelmValues: false
             retention: 2d
+            retentionSize: 3GB
+            storageSpec:
+              volumeClaimTemplate:
+                spec:
+                  accessModes: [ReadWriteOnce]
+                  resources:
+                    requests:
+                      storage: 4Gi
             resources:
               requests: { cpu: 100m, memory: 256Mi }
               limits: { cpu: "1", memory: 768Mi }
