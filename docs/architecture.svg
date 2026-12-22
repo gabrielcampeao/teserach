@@ -37,7 +37,7 @@
     <text x="795" y="404" text-anchor="middle">Purge CronJob</text>
   </g>
   <g fill="#52525b" font-size="11.5">
-    <text x="94" y="238" text-anchor="middle">https://teserach.localhost</text>
+    <text x="94" y="238" text-anchor="middle">teserach.localhost</text>
     <text x="306" y="238" text-anchor="middle">TLS from cert-manager</text>
     <text x="515" y="138" text-anchor="middle">holds, orders, X-Served-By</text>
     <text x="515" y="238" text-anchor="middle">HPA scales 2 to 6</text>
