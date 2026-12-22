@@ -16,4 +16,4 @@ The root application ignores `/spec/source/helm/parameters` on the `teserach` Ap
 
 ## Regression check
 
-After a pipeline run, the live image tag on the `teserach` Application has to survive a forced sync of `root`. The end to end checklist in the README covers this.
+After a pipeline run, the live image tag on the `teserach` Application has to survive a forced sync of `root`. The [release checklist](../checklist.md) covers this.
